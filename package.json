@@ -10,7 +10,8 @@
     "check": "tsc -b && vitest run && oxlint",
     "lint": "oxlint",
     "preview": "vite preview",
-    "deck": "tsx tools/build-deck.ts"
+    "deck": "tsx tools/build-deck.ts",
+    "audit:layout": "tsx --tsconfig tsconfig.app.json tools/layout-audit.ts layout-audit.html && node tools/layout-audit.cjs layout-audit.html 360 && node tools/layout-audit.cjs layout-audit.html 320"
   },
   "dependencies": {
     "react": "^19.3.1",

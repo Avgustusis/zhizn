@@ -156,3 +156,14 @@ export function compactLines(lines: string[]): string {
   }
   return capital(root.kids.map(say).join('; '))
 }
+
+/**
+ * Слова карты для вариантов (одно правило для экрана и проверки вёрстки): «А) … Б) …» в тексте карты — «А) Затянуться: …»;
+ * иначе скобки после названий («спорт (+1 Сила…)») — тогда head: правило карты до первого варианта. Не вышло — words пуст.
+ */
+export function optionWords(src: string, labels: string[]): { words: (string | undefined)[]; head?: string } {
+  const parts = splitOptions(src, labels.length)
+  if (parts) return { words: parts.map((w, i) => `${'АБВГДЕ'[i]}) ${capital(w)}`) }
+  const from = wordsFromSrc(src, labels)
+  return from ? { words: from.words, head: from.head } : { words: [] }
+}
