@@ -192,7 +192,7 @@ function Journal({ all }: { all?: boolean }) {
 
 /** Предметы с иллюстрациями: код — порядковый номер предмета в своём виде (Z — знакомые, T — вещи, K — козыри, C — связи, S — статусы). */
 const MY_ITEMS: { group: string; name: string; img?: string; stamp?: boolean }[] = [
-  { group: 'Связи', name: 'Друг детства', img: 'links/C19' },
+  { group: 'Связи', name: 'Друг детства', img: 'links/C25' },
   { group: 'Знакомые', name: 'Сосед по лестнице', img: 'acquaintances/Z01' },
   { group: 'Статусы', name: 'Присяга', img: 'statuses/S03' },
   { group: 'Козыри', name: 'Семейные сбережения', img: 'trumps/K01' },
