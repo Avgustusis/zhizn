@@ -36,13 +36,13 @@ export function CardPanel({ id, deck, who, cls, result, pending, head, onClose }
   if (!card) return null
   const channel = traceChannel(card.trace, cls, content.tables.social.channels)
   // Пока выбираешь, правило карты — в вариантах ниже (без повтора, замечание Августа 25.11).
-  const inOptions = pending && card.src && /(^|\s)А\)\s/.test(card.src)
   return (
     <article className="cardpanel">
       <p className="who">{who} · {deck}{card.cls ? ` · ${card.cls}` : ''} · {{ 'Б': 'бывает', 'П': 'проверка', 'Р': 'решение' }[card.kind]}</p>
       <h3>{card.title}{card.miracle ? ' ✨' : ''}</h3>
       {card.text && <p className="text">{card.text}</p>}
-      {!inOptions && <SrcLayout src={pending && head !== undefined ? head : card.src} channel={channel} />}
+      {/* Пока выбираешь, варианты — в кнопках ниже; на карте — что стоит до них (head), иначе правило целиком. */}
+      <SrcLayout src={pending && head !== undefined ? head : card.src} channel={channel} />
       <p className="tags">{card.tags.join(' ')}</p>
       {card.trace && <p className="tags"><Rich text={card.trace} channel={channel} /></p>}
       {result.length > 0 && <div className="result"><h4>Что вышло</h4>{result.map((r, i) => <p key={i}><Rich text={r} /></p>)}</div>}

@@ -35,13 +35,37 @@ export function traceChannel(trace: string | undefined, cls: string | undefined,
  * вариантов, и идут они по порядку, — варианты показываются словами карты; иначе — undefined (тогда разбор эффекта).
  */
 export function splitOptions(src: string, count: number): string[] | undefined {
+  return splitOptionsAt(src, count)?.parts
+}
+
+/**
+ * «А) … Б) …» в тексте карты: первая серия букв А, Б, … длиной count. Текст варианта — до следующей буквы или до « · »
+ * (конец колонки «Мира» и «Смуты»). head — что стоит перед «А)» («D6 4–6 — +1 псих.»); full — серия покрывает весь
+ * текст, кроме head (у «Смуты» дальше идут строки сторон — тогда правило карты показывается целиком).
+ */
+export function splitOptionsAt(src: string, count: number): { parts: string[]; head: string; full: boolean } | undefined {
   const letters = 'АБВГДЕ'
   const marks: { i: number; len: number; letter: string }[] = []
   const re = /(^|[\s.;:])([АБВГДЕ])\)\s+/g
   let m: RegExpExecArray | null
   while ((m = re.exec(src))) marks.push({ i: m.index + m[1].length, len: m[0].length - m[1].length, letter: m[2] })
-  if (marks.length !== count || marks.some((x, k) => x.letter !== letters[k])) return undefined
-  return marks.map((x, k) => src.slice(x.i + x.len, k + 1 < marks.length ? marks[k + 1].i : src.length).trim().replace(/;$/, ''))
+  const start = marks.findIndex((_, k) => marks.slice(k, k + count).every((y, j) => y.letter === letters[j]) && marks.length - k >= count)
+  if (start < 0 || count < 2) return undefined
+  const run = marks.slice(start, start + count)
+  if (marks.length !== count && !src.includes(' · ')) return undefined
+  const parts = run.map((x, k) => {
+    const end = k + 1 < run.length ? run[k + 1].i : (marks[start + count]?.i ?? src.length)
+    const text = src.slice(x.i + x.len, end)
+    const cut = text.indexOf(' · ')
+    return (cut >= 0 ? text.slice(0, cut) : text).trim().replace(/;$/, '')
+  })
+  const lastEnd = run[count - 1].i + run[count - 1].len + parts[count - 1].length
+  const full = marks.length === count && src.slice(lastEnd).replace(/[\s.;]/g, '') === ''
+  // Общий хвост после последнего варианта («Б) без лечения: 🎲 … 15. Успех — …; провал — …») — на карту, не в вариант.
+  const tailAt = parts[count - 1].search(/\.\s+(Успех|Провал|Иначе|Оба|В обоих)/)
+  const tail = tailAt >= 0 ? parts[count - 1].slice(tailAt + 1).trim() : ''
+  if (tail) parts[count - 1] = parts[count - 1].slice(0, tailAt + 1)
+  return { parts, head: [src.slice(0, run[0].i).trim(), tail].filter(Boolean).join(' '), full }
 }
 
 /**
@@ -162,8 +186,8 @@ export function compactLines(lines: string[]): string {
  * иначе скобки после названий («спорт (+1 Сила…)») — тогда head: правило карты до первого варианта. Не вышло — words пуст.
  */
 export function optionWords(src: string, labels: string[]): { words: (string | undefined)[]; head?: string } {
-  const parts = splitOptions(src, labels.length)
-  if (parts) return { words: parts.map((w, i) => `${'АБВГДЕ'[i]}) ${capital(w)}`) }
+  const split = splitOptionsAt(src, labels.length)
+  if (split) return { words: split.parts.map((w, i) => `${'АБВГДЕ'[i]}) ${capital(w)}`), ...(split.full ? { head: split.head } : {}) }
   const from = wordsFromSrc(src, labels)
   return from ? { words: from.words, head: from.head } : { words: [] }
 }
