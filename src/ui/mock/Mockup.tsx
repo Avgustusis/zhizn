@@ -17,6 +17,9 @@ import { glyphText, layoutSrc, optionWords } from '../text.ts'
 
 const content = loadContent()
 const art = (path: string) => `${import.meta.env.BASE_URL}art/${path}`
+/** Портреты рас — коды из лорбука (R01–R07, Письмо 2). */
+const RACE: Record<string, string> = { 'Лирены': 'R01', 'Тальвы': 'R02', 'Сэйны': 'R03', 'Ванэи': 'R04', 'Кессы': 'R05', 'Ориды': 'R06', 'Аэлы': 'R07' }
+const portrait = (race: string) => art(`races/${RACE[race]}.webp`)
 
 /** Страны: цвет и эмблема — «Стиль и сеттинг», «Страны». Стабильность — образец. */
 const COUNTRIES = [
@@ -148,7 +151,7 @@ function Front() {
   return (
     <>
       <div className="mk-id">
-        <figure className="mk-photo"><img src={art(`races/${ME.race}.webp`)} alt={ME.race} /><span className="mk-clip" /></figure>
+        <figure className="mk-photo"><img src={portrait(ME.race)} alt={ME.race} /><span className="mk-clip" /></figure>
         <dl>
           <dt>Раса</dt><dd>{ME.race}</dd>
           <dt>Культура</dt><dd>{ME.culture} <span className="mk-script" title="место под кусочек письма культуры">письмо</span></dd>
@@ -187,13 +190,24 @@ function Journal({ all }: { all?: boolean }) {
   )
 }
 
+/** Предметы с иллюстрациями: код — порядковый номер предмета в своём виде (Z — знакомые, T — вещи, K — козыри, C — связи, S — статусы). */
+const MY_ITEMS: { group: string; name: string; img?: string; stamp?: boolean }[] = [
+  { group: 'Связи', name: 'Друг детства', img: 'links/C19' },
+  { group: 'Знакомые', name: 'Сосед по лестнице', img: 'acquaintances/Z01' },
+  { group: 'Статусы', name: 'Присяга', img: 'statuses/S03' },
+  { group: 'Козыри', name: 'Семейные сбережения', img: 'trumps/K01' },
+  { group: 'Вещи', name: 'Радиоприёмник «Общая волна»', img: 'things/T01' },
+  { group: 'Стигмы', name: 'Долг', stamp: true },
+]
 function Items() {
   return (
     <div className="mk-items">
-      <h3>Связи</h3><div className="mk-chips"><span className="mk-chip">Друг детства</span></div>
-      <h3>Статусы</h3><div className="mk-chips"><span className="mk-status">Присяга</span></div>
-      <h3>Козыри</h3><div className="mk-chips"><span className="mk-chip">Семейные сбережения</span></div>
-      <h3>Стигмы</h3><div className="mk-chips"><span className="mk-stigma">Долг</span></div>
+      {MY_ITEMS.map((it) => (
+        <div key={it.name} className="mk-item">
+          <small>{it.group}</small>
+          {it.img ? <figure><img src={art(`${it.img}.webp`)} alt={it.name} loading="lazy" /><figcaption>{it.name}</figcaption></figure> : <span className="mk-stigma">{it.name}</span>}
+        </div>
+      ))}
     </div>
   )
 }
@@ -342,7 +356,7 @@ function RollScreen() {
 function Handover() {
   const next = OTHERS[0]
   return (
-    <div className="mk-screen mk-dark">
+    <div className="mk-screen mk-dark" style={{ backgroundImage: `linear-gradient(rgba(23,22,27,.55), rgba(23,22,27,.92)), url(${art('lore/L01.webp')})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
       <Clock />
       <div className="mk-cover">
         <span className="mk-cover-form">Бюро переписи · форма Ж-1</span>
@@ -357,7 +371,7 @@ function Handover() {
       <div className="mk-others">
         {[{ no: ME.no, call: ME.call, race: ME.race, cls: ME.cls, country: ME.country, phys: 2, psy: 0, vozm: -2, happy: 4, ai: '' }, ...OTHERS.slice(1)].map((o) => (
           <div key={o.no} className="mk-face">
-            <img src={art(`races/${o.race}.webp`)} alt={o.race} />
+            <img src={portrait(o.race)} alt={o.race} />
             <div>
               <span className="mk-face-top"><b>№ {o.no}</b>{o.ai && <><span className="mk-ai">ИИ</span><span className="mk-ai-kind">{o.ai}</span></>}</span>
               <small>«{o.call}»</small>
