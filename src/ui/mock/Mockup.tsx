@@ -134,7 +134,7 @@ function Dossier({ start = 'дело' }: { start?: Tab }) {
       <div className="mk-sheet">
         <div className="mk-sheet-head">
           <span className="mk-form">Бюро переписи · форма Ж-1</span>
-          <span className="mk-stamp-open">Дело открыто</span>
+          <span className="mk-stamp-open">Дело<br />открыто</span>
         </div>
         <h1 className="mk-no">№ {ME.no}</h1>
         <p className="mk-call">«{ME.call}»</p>
@@ -166,7 +166,6 @@ function Front() {
       <div className="mk-stats">{STATS.map(([n, v]) => <span key={n}><small>{n}</small><b>{v}</b></span>)}</div>
       <div className="mk-marks">
         <span className="mk-status">Присяга</span>
-        <span className="mk-status">Друг детства</span>
         <span className="mk-stigma">Долг</span>
       </div>
       <Journal />
@@ -190,12 +189,19 @@ function Journal({ all }: { all?: boolean }) {
   )
 }
 
-/** Предметы с иллюстрациями: код — порядковый номер предмета в своём виде (Z — знакомые, T — вещи, K — козыри, C — связи, S — статусы). */
-const MY_ITEMS: { group: string; name: string; img?: string; stamp?: boolean }[] = [
+/**
+ * Предметы: код иллюстрации — порядковый номер предмета в своём виде (Z — знакомые, T — вещи, K — козыри каталога, C — связи,
+ * S — статусы). Колода «Верхи» — без картинок (Август, 03.12): на экране это носители сведений — факс, запись звонка от руки,
+ * расшифровка морзянки, шифр, визитка. Стигма — штамп по центру.
+ */
+type Doc = 'fax' | 'phone' | 'morse' | 'card'
+const MY_ITEMS: { group: string; name: string; img?: string; doc?: Doc; lines?: string[]; stamp?: boolean }[] = [
   { group: 'Связи', name: 'Друг детства', img: 'links/C25' },
   { group: 'Знакомые', name: 'Сосед по лестнице', img: 'acquaintances/Z01' },
   { group: 'Статусы', name: 'Присяга', img: 'statuses/S03' },
   { group: 'Козыри', name: 'Семейные сбережения', img: 'trumps/K01' },
+  { group: 'Верхи', name: 'Звонок наверх', doc: 'phone', lines: ['Звонить после 18:00', 'спросить В. Т. — «по нашему вопросу»', 'доб. 2-14'] },
+  { group: 'Верхи', name: 'Офшор', doc: 'fax', lines: ['ФАКС · СЧ. 312 · 03:14', 'СЧЁТ ОТКРЫТ', 'ВЛАДЕЛЕЦ: ПРЕДЪЯВИТЕЛЬ', 'ПОДТВ. ■■■■'] },
   { group: 'Вещи', name: 'Радиоприёмник «Общая волна»', img: 'things/T01' },
   { group: 'Стигмы', name: 'Долг', stamp: true },
 ]
@@ -205,7 +211,9 @@ function Items() {
       {MY_ITEMS.map((it) => (
         <div key={it.name} className="mk-item">
           <small>{it.group}</small>
-          {it.img ? <figure><img src={art(`${it.img}.webp`)} alt={it.name} loading="lazy" /><figcaption>{it.name}</figcaption></figure> : <span className="mk-stigma">{it.name}</span>}
+          {it.img && <figure><img src={art(`${it.img}.webp`)} alt={it.name}/><figcaption>{it.name}</figcaption></figure>}
+          {it.doc && <figure className={`mk-doc mk-doc-${it.doc}`}><div className="mk-doc-body">{it.lines!.map((l, i) => <p key={i}>{l}</p>)}</div><figcaption>{it.name}</figcaption></figure>}
+          {it.stamp && <div className="mk-stigma-box"><span className="mk-stigma big">{it.name}</span></div>}
         </div>
       ))}
     </div>
@@ -216,7 +224,7 @@ function Meaning() {
   const got = MEANING.conds.filter((c) => c.met).reduce((a, c) => a + c.pts, 0)
   return (
     <div className="mk-meaning">
-      <p className="mk-secret">Видно только тебе</p>
+      <p className="mk-secret">Видно<br />только тебе</p>
       <h2>{MEANING.title}</h2>
       <p className="mk-muted">{MEANING.approve} · счастье {got} из 10</p>
       <ul>{MEANING.conds.map((c) => <li key={c.text} className={c.met ? 'met' : ''}><span>{c.met ? '✓' : '·'}</span>{c.text}<small>{c.kind} · {c.pts}</small></li>)}</ul>
@@ -283,9 +291,14 @@ function CardScreen() {
   )
 }
 
-const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }
+/** D6 — квадрат с цифрой, в одной стилистике с D4, D8, D10 (Август, 03.12). */
 function Die({ v }: { v: number }) {
-  return <span className="mk-die">{Array.from({ length: 9 }, (_, i) => <i key={i} className={PIPS[v].includes(i) ? 'on' : ''} />)}</span>
+  return (
+    <svg className="mk-poly" viewBox="0 0 60 60">
+      <rect x="6" y="6" width="48" height="48" rx="8" className="body" />
+      <text x="30" y="37" textAnchor="middle">{v}</text>
+    </svg>
+  )
 }
 
 /** D4, D8, D10 — силуэты многогранников с числом (плоско, как на печатной кости). */

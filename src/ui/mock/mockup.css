@@ -59,7 +59,7 @@
 }
 .mk-sheet-head { display: flex; justify-content: space-between; align-items: center; }
 .mk-form { font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.mk-stamp-open { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--red); border: 2px solid var(--red); padding: 1px 6px; transform: rotate(-4deg); opacity: .85; }
+.mk-stamp-open { font: 600 11px/1.15 var(--mono); letter-spacing: .1em; text-transform: uppercase; text-align: center; color: var(--red); border: 2px solid var(--red); padding: 3px 7px; transform: rotate(-4deg); opacity: .85; }
 .mk-no { font: 600 24px var(--mono); margin: 6px 0 0; letter-spacing: .04em; }
 .mk-call { font: italic 16px var(--serif); margin: 0 0 10px; }
 .mk-id { display: flex; gap: 12px; }
@@ -181,7 +181,7 @@
 .mk-meaning li span { width: 14px; font-weight: 700; }
 .mk-meaning li.met { color: #4E6B4A; }
 .mk-meaning li small { margin-left: auto; font: 11px var(--mono); color: var(--muted); }
-.mk-secret { display: inline-block; font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--red); border: 2px solid var(--red); padding: 1px 6px; transform: rotate(-2deg); margin: 4px 0; }
+.mk-secret { display: inline-block; text-align: center; line-height: 1.2; font: 600 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--red); border: 2px solid var(--red); padding: 1px 6px; transform: rotate(-2deg); margin: 4px 0; }
 .mk-muted { color: var(--muted); font-size: 13px; }
 
 /* Кости D4, D8, D10 и переключатель */
@@ -203,3 +203,17 @@
 .mk-item figure { margin: 0; background: #fff; padding: 4px 4px 6px; box-shadow: 0 2px 5px rgba(0,0,0,.25); }
 .mk-item img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; }
 .mk-item figcaption { font-size: 12px; line-height: 1.2; margin-top: 4px; }
+
+/* Печати: не длиннее двух строк; стигма в предметах — крупно по центру (Август, 03.12). */
+.mk-stigma-box { display: grid; place-items: center; aspect-ratio: 3 / 2.4; border: 1px dashed #c9c0ad; }
+.mk-stigma.big { font-size: 22px; padding: 6px 12px; border-width: 3px; transform: rotate(-6deg); }
+
+/* «Верхи» — носители сведений вместо картинок */
+.mk-doc { margin: 0; padding: 0 !important; background: none !important; box-shadow: none !important; }
+.mk-doc-body { aspect-ratio: 3 / 2; padding: 8px 9px; box-shadow: 0 2px 5px rgba(0,0,0,.25); overflow: hidden; }
+.mk-doc-body p { margin: 0 0 3px; }
+.mk-doc-fax .mk-doc-body { background: repeating-linear-gradient(0deg, #ecebe6 0 2px, #e3e1da 2px 3px); font: 600 10px/1.35 var(--mono); color: #3b3b40; letter-spacing: .04em; border-top: 6px solid #d9d6cd; filter: contrast(1.1); }
+.mk-doc-fax .mk-doc-body p:first-child { border-bottom: 1px dashed #8d8b85; padding-bottom: 3px; }
+.mk-doc-phone .mk-doc-body { background: #fbf6d9 repeating-linear-gradient(180deg, transparent 0 15px, #b9cfe0 15px 16px); font: italic 13px/16px var(--serif); color: #23305a; transform: rotate(-1.5deg); }
+.mk-doc-phone .mk-doc-body p:first-child { text-decoration: underline; text-decoration-color: var(--red); }
+.mk-doc figcaption { font-size: 12px; line-height: 1.2; margin-top: 6px; }
