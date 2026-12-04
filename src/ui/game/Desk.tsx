@@ -1,6 +1,6 @@
 /**
  * Стол Генерального инспектора (этап 5б-2): мировые часы, личное дело (Дело, Журнал, Предметы, Паспорт, Смысл, Мир, Бюро),
- * радио «Общая волна», «Метрика» рождения. Вид — макет 5а (src/ui/mock), данные — состояние движка.
+ * «Метрика» рождения (радио «Общая волна» — Radio.tsx). Вид — макет 5а (src/ui/mock), данные — состояние движка.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CHAR_AXES, CULTURE_AXES, SEGMENTS, STATS } from '../../data/schema.ts'
@@ -12,7 +12,7 @@ import type { GameState, Held, LogEvent, Player } from '../../engine/types.ts'
 import { describe } from '../log.ts'
 import { Rich } from '../Rich.tsx'
 import { glyphText } from '../text.ts'
-import { artUrl, countryColor, countryShort, itemLook, RADIO_MUSIC, raceArt, stampLines, type DocKind } from './art.ts'
+import { artUrl, countryColor, countryShort, itemLook, raceArt, stampLines, type DocKind } from './art.ts'
 import { lastMove } from './beats.ts'
 import { content, signed, splitName, yearOf } from './content.ts'
 import { Bureau } from './Bureau.tsx'
@@ -44,22 +44,6 @@ export function Clock({ s, mine, year }: { s: GameState; mine?: number; year?: n
       </div>
       {war && <p className="g-war">⚔ {war.kind === 'мировая' ? 'Мировая война' : 'Война'}: {names(war.sides[0])} против {names(war.sides[1])}</p>}
     </header>
-  )
-}
-
-/** Радио «Общая волна»: сводка мира бубнит бегущей строкой, музыка — по идеологии страны (звук — этап 5д). */
-export function Radio({ s, p }: { s: GameState; p: Player }) {
-  const c = s.world.countries[p.country]
-  const news = s.log.filter((ev): ev is Extract<LogEvent, { t: 'мир' }> => ev.t === 'мир').slice(-4).map((ev) => ev.text)
-  const text = `Бу-бу… Сводка Бюро переписи… ${news.length ? news.join(' … бу-бу … ') : 'без происшествий'} … бу…`
-  return (
-    <div className="mk-radio">
-      <span className="mk-grille" />
-      <div>
-        <small>Общая волна · {c?.name} · {c?.ideology} · ♪ {RADIO_MUSIC[c?.ideology ?? ''] ?? 'музыка'}</small>
-        <div className="mk-ticker"><span key={text}>{text}</span></div>
-      </div>
-    </div>
   )
 }
 

@@ -1,0 +1,48 @@
+/* Радио «Общая волна» (этап 5в-4): полоса на столе и шкала настройки. Корпус — бакелит, шкала — тёплое стекло. */
+.mk-radio.g-radio { padding: 0; gap: 0; }
+.g-radio-tune { all: unset; box-sizing: border-box; display: flex; gap: 10px; align-items: center; flex: 1; min-width: 0; padding: 6px 6px 6px 10px; cursor: pointer; }
+.g-radio-tune:focus-visible, .g-radio-btn:focus-visible, .g-dial button:focus-visible { outline: 2px solid #e8b04a; outline-offset: 2px; }
+.g-radio-body { display: block; min-width: 0; flex: 1; }
+.g-radio-body small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-radio-body .mk-ticker { display: block; min-height: 17px; }
+.g-radio-btn { flex: none; width: 32px; height: 32px; margin-right: 6px; padding: 0; border-radius: 50%; border: 1px solid #4a423a; background: radial-gradient(circle at 35% 30%, #4d453c, #1d1916); color: #9d927e; font: 13px var(--sans); cursor: pointer; }
+.g-radio-btn.on { color: #f0bd5a; text-shadow: 0 0 6px rgba(240,189,90,.75); }
+.g-radio.off .mk-grille { opacity: .4; }
+.g-radio.off small { color: #8a8070; }
+
+.g-dial { max-width: 380px; margin: 0 auto; padding: 12px; border-radius: 12px; border: 1px solid #4d443a; background: linear-gradient(180deg, #3b332c, #221d1a); color: #e6dcc6; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+.g-dial-head { display: flex; justify-content: space-between; align-items: center; }
+.g-dial-brand { margin: 0; font: 600 12px var(--mono); letter-spacing: .28em; text-transform: uppercase; color: #c9b88f; }
+.g-dial-x { background: none; border: 0; padding: 0 4px; color: #c9b88f; font: 24px/1 var(--sans); cursor: pointer; }
+
+.g-dial-scale { position: relative; height: 48px; margin: 8px 0 10px; border-radius: 6px; background: linear-gradient(180deg, #f4e2ad, #d8b765); box-shadow: inset 0 0 14px rgba(110,70,15,.55), 0 0 22px rgba(240,189,90,.22); overflow: hidden; }
+.g-dial-scale.off { background: linear-gradient(180deg, #8d8270, #6d6353); box-shadow: inset 0 0 14px rgba(0,0,0,.5); }
+.g-dial-track { position: absolute; inset: 0 18px; }
+.g-dial-track::before { content: ''; position: absolute; left: 0; right: 0; bottom: 16px; height: 6px; background: repeating-linear-gradient(90deg, rgba(90,69,32,.55) 0 1px, transparent 1px 5%); }
+.g-dial-track i { position: absolute; bottom: 16px; width: 2px; height: 16px; margin-left: -1px; background: rgba(90,69,32,.35); }
+.g-dial-track i.on { background: #5a4520; }
+.g-dial-mark { position: absolute; bottom: 2px; transform: translateX(-50%); font: 10px var(--mono); color: #5a4520; }
+.g-dial-needle { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: #b3261e; box-shadow: 0 0 5px rgba(179,38,30,.8); transition: left .6s cubic-bezier(.3,1.4,.5,1); }
+
+.g-dial-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.g-dial-list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 42px 1fr auto; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.g-dial-list button:disabled { cursor: default; opacity: .4; }
+.g-dial-list button.cur { background: rgba(240,189,90,.15); box-shadow: inset 3px 0 0 #f0bd5a; }
+.g-dial-freq { font: 600 12px var(--mono); color: #f0bd5a; }
+.g-dial-name { min-width: 0; font: 700 14px/1.2 var(--serif); }
+.g-dial-name small { display: block; margin-top: 1px; font: 400 11px/1.25 var(--sans); color: #b9ae98; }
+.g-dial-air { max-width: 96px; text-align: right; font: 10px/1.25 var(--mono); color: #b9ae98; }
+.g-dial-air.home { color: #f0bd5a; }
+.g-dial-about { margin: 10px 2px 4px; font: italic 13px/1.4 var(--serif); }
+.g-dial-muted { color: #9d927e; }
+.g-dial-rule { margin: 8px 2px; padding-top: 8px; border-top: 1px dashed #4d443a; font: 12px/1.35 var(--sans); color: #c9b88f; }
+.g-dial-power { width: 100%; margin-top: 4px; padding: 8px; border-radius: 6px; border: 1px solid #4a423a; background: #1d1916; color: #e6dcc6; font: 600 13px var(--sans); cursor: pointer; }
+
+@media (max-width: 360px) {
+  .g-dial { padding: 10px 8px; }
+  .g-dial-list button { grid-template-columns: 38px 1fr auto; gap: 6px; padding: 6px 4px; }
+  .g-dial-air { max-width: 80px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-dial-needle { transition: none; }
+}

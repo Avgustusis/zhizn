@@ -21,7 +21,8 @@ import type { GameConfig, GameState, Request, SaveFile } from '../../engine/type
 import { capital, glyphText } from '../text.ts'
 import { askNow, deckOfId, firstBeat, view, type Act, type CardEv } from './beats.ts'
 import { cardById, content, yearOf } from './content.ts'
-import { Clock, Dossier, Metrika, MoveStrip, Radio } from './Desk.tsx'
+import { Clock, Dossier, Metrika, MoveStrip } from './Desk.tsx'
+import { Radio } from './Radio.tsx'
 import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollPanel } from './Sheets.tsx'
 import { Setup } from './Setup.tsx'
 

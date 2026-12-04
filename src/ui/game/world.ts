@@ -72,7 +72,7 @@ export function upheavals(ws: Wire[]): Upheaval[] {
 /** Общественный след: исходы двух жетонов и недовольство без кризиса — короткой строкой. Новые — первыми. */
 export interface TraceNews { turn: number; c: number; text: string }
 
-const TRACE_OUTCOME: Record<string, string> = { 'уступка': 'власть уступила', 'имитация': 'власть сделала вид, что услышала', 'подавление': 'протест подавлен' }
+export const TRACE_OUTCOME: Record<string, string> = { 'уступка': 'власть уступила', 'имитация': 'власть сделала вид, что услышала', 'подавление': 'протест подавлен' }
 
 export function traceNews(ws: Wire[]): TraceNews[] {
   const out: TraceNews[] = []
