@@ -1,0 +1,124 @@
+import { existsSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { loadContent } from '../src/data/content.ts'
+import { Engine } from '../src/engine/engine.ts'
+import { aiAnswer } from '../src/engine/ai/index.ts'
+import type { LogEvent, Request } from '../src/engine/types.ts'
+import { itemLook, placeArt, raceArt, RACE_ART, youthArt } from '../src/ui/game/art.ts'
+import { askNow, notices, parsePart, view, type Act } from '../src/ui/game/beats.ts'
+
+const content = loadContent()
+const exists = (path: string) => existsSync(`public/art/${path}.webp`)
+
+describe('Экран партии (5б): иллюстрации', () => {
+  it('предметы — по порядку в своём виде; партнёр — пара картинок; «Верхи» и «Дно» — носители сведений; стигмы — штамп', () => {
+    const look = (name: string, opts = {}) => itemLook(content.items, name, opts)
+    expect(look('Сосед по лестнице')).toEqual({ img: 'acquaintances/Z01' })
+    expect(look('Радиоприёмник «Общая волна»')).toEqual({ img: 'things/T01' })
+    expect(look('Семейные сбережения')).toEqual({ img: 'trumps/K01' })
+    expect(look('Знакомый врач')).toEqual({ img: 'trumps/K02' })
+    expect(look('Надёжный')).toEqual({ img: 'links/C01' })
+    expect(look('Надёжный', { spouse: true })).toEqual({ img: 'links/C02' })
+    expect(look('Тихий')).toEqual({ img: 'links/C13' })
+    expect(look('Друг детства')).toEqual({ img: 'links/C25' })
+    expect(look('Меценат')).toEqual({ img: 'links/C32' })
+    expect(look('Присяга')).toEqual({ img: 'statuses/S03' })
+    expect(look('Лицензия')).toEqual({ img: 'statuses/S11' })
+    expect(look('Точка на рынке')).toEqual({ img: 'places/F01' })
+    expect(look('Точка на рынке', { grown: true })).toEqual({ img: 'places/F02' })
+    expect(look('Невольничий рынок')).toEqual({ img: 'places/F22' })
+    expect('doc' in look('Компромат')).toBe(true)
+    expect('doc' in look('Голодовка')).toBe(true)
+    expect(look('Долг')).toEqual({ stamp: true })
+  })
+
+  it('у каждой картинки предмета, места, решения Рынка молодости и расы есть файл', () => {
+    for (const it of content.items) {
+      for (const opts of [{}, { spouse: true }, { grown: true }]) {
+        const l = itemLook(content.items, it.name, opts)
+        if ('img' in l) expect(exists(l.img), `${it.name}: ${l.img}`).toBe(true)
+      }
+    }
+    for (const a of content.actions) {
+      const p = placeArt(a.place)
+      if (p) expect(exists(p), `${a.place}: ${p}`).toBe(true)
+      if (a.id.startsWith('молодость-')) expect(youthArt(a.id) && exists(youthArt(a.id)!), a.id).toBe(true)
+    }
+    for (const race of Object.keys(RACE_ART)) expect(exists(raceArt(race)!), race).toBe(true)
+  })
+})
+
+describe('Экран партии (5б): что показать сейчас', () => {
+  const human = (seat: number | undefined) => seat === 0
+  const card = (p: number, id = 'возраст.детство.10'): LogEvent => ({ t: 'карта', p, id, title: 'Переезд', deck: 'возраст.детство' })
+  const check = (p: number, ok = true): LogEvent => ({ t: 'проверка', p, stat: 'Сила', dice: [3, 4, 5], kept: 12, value: 2, mod: 1, trump: 0, dc: 12, ok, adv: 0, parts: ['раса в моде +1'] })
+  const log: LogEvent[] = [
+    { t: 'ход', p: 0, round: 1 }, { t: 'бросок', p: 0, die: 6, value: 4, why: 'ход' }, { t: 'клетка', p: 0, seg: 'Детство', n: 5, type: 'возраст' },
+    card(0), check(0), { t: 'текст', p: 0, text: 'обошлось' },
+    { t: 'ход', p: 1, round: 1 }, card(1, 'отношения.55'), check(1),
+    { t: 'ход', p: 0, round: 2 },
+  ]
+  const base = { log, human, acks: new Set<number>(), acts: [] as Act[], items: content.items }
+
+  it('своя карта — листом до конца такта; бросок внутри такта — поверх; чужие карты и броски — только в журнале', () => {
+    const v = view({ ...base, seen: 0 })
+    expect(v.card).toMatchObject({ at: 3, end: 6 })
+    expect(v.roll?.at).toBe(4)
+    expect(view({ ...base, seen: 0, acks: new Set([4]) }).roll).toBeUndefined()
+    // Карту закрыли: дальше только ход человека — ни карты ИИ, ни его броска.
+    expect(view({ ...base, seen: 6 })).toEqual({})
+  })
+
+  it('вопрос показывается, когда на столе нет непрочитанного; вопрос карты — на её листе; общая карта — тоже листом', () => {
+    const req = (type: Request['type'], cardId?: string): Request => ({ n: 1, player: 0, type, text: '?', options: [{ id: 'a', label: 'a' }], ...(cardId ? { card: cardId } : {}) })
+    const v = view({ ...base, seen: 0, acks: new Set([4]) })
+    expect(askNow(v, req('карта', 'возраст.детство.10'))).toBe('card')
+    expect(askNow(v, req('ход'))).toBeNull()
+    expect(askNow({}, req('ход'))).toBe('bar')
+    expect(askNow({}, req('действие'))).toBe('form')
+    expect(askNow({}, req('карта', 'мир.03'))).toBe('card')
+    expect(askNow(view({ ...base, seen: 0 }), req('карта', 'возраст.детство.10'))).toBeNull()
+  })
+
+  it('окно рынка — одно действие: до следующего ответа на рынке', () => {
+    const l: LogEvent[] = [
+      { t: 'ход', p: 0, round: 1 }, { t: 'число', p: 0, param: 'возм', from: 0, to: 1, delta: 1 }, { t: 'проверка', p: 0, stat: 'Сила', dice: [1, 1, 1], kept: 3, value: 0, mod: 0, trump: 0, dc: 12, ok: false, adv: 0 },
+      { t: 'предмет', p: 0, name: 'Присяга', how: 'получен' }, { t: 'ход', p: 1, round: 1 },
+    ]
+    const acts: Act[] = [{ at: 1, label: 'Подработка', p: 0, id: 'подработка' }, { at: 3, label: 'Уйти добровольцем в армию', p: 0, id: 'молодость-армия' }]
+    const n = notices({ log: l, seen: 0, human, acks: new Set(), acts, items: content.items })
+    expect(n.map((x) => [x.title, x.at, x.end])).toEqual([['Рынок: Подработка', 1, 3], ['Рынок молодости: Уйти добровольцем в армию', 3, 4]])
+  })
+
+  it('разбор поправки: число в конце строки', () => {
+    expect(parsePart('Коллективизм #община +2')).toEqual(['Коллективизм #община', 2])
+    expect(parsePart('раса не в моде −1')).toEqual(['раса не в моде', -1])
+    expect(parsePart('класс доминирует: преимущество')).toEqual(['класс доминирует: преимущество', null])
+  })
+})
+
+describe('Движок для экрана партии', () => {
+  it('проверка пишет поправки по именам: их сумма — поправка броска (или упёрлась в потолок ±3)', () => {
+    let withParts = 0
+    for (let seed = 1; seed <= 6; seed++) {
+      const e = new Engine(content, { span: 'one', seed, seats: [{ name: 'А', ai: 'normal' }, { name: 'Б', ai: 'normal' }] }, { checkpoints: false })
+      for (let i = 0; i < 100000 && e.pending; i++) e.answer(aiAnswer(e.g, e.pending))
+      for (const ev of e.state.log) {
+        if (ev.t !== 'проверка' || !ev.parts) continue
+        withParts++
+        const nums = ev.parts.map(parsePart).filter(([, n]) => n !== null)
+        const card = nums.filter(([w]) => w.startsWith('карта')).reduce((a, [, n]) => a + (n ?? 0), 0)
+        const sum = nums.reduce((a, [, n]) => a + (n ?? 0), 0)
+        if (sum !== ev.mod) expect(Math.abs(ev.mod - card)).toBe(content.tables.check.situationalCap)
+      }
+    }
+    expect(withParts).toBeGreaterThan(50)
+  }, 60000)
+
+  it('«Сказка»: «Ход за ИИ» на вопросе сборки мира у человека не падает', () => {
+    const e = new Engine(content, { span: 'one', start: 'tale', seed: 5, seats: [{ name: 'Я' }, { name: 'ИИ', ai: 'normal' }] })
+    expect(e.pending?.type).toBe('сборка')
+    for (let i = 0; i < 300 && e.pending && e.state.phase === 'подготовка'; i++) e.answer(aiAnswer(e.g, e.pending, 'normal'))
+    expect(e.state.phase).toBe('игра')
+  })
+})

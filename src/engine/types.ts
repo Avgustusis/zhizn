@@ -383,7 +383,7 @@ export type LogEvent =
   | { t: 'клетка'; p: number; seg: Seg; n?: number; type: string }
   | { t: 'карта'; p: number; id: string; title: string; deck: string }
   | { t: 'пропуск'; p: number; id: string; why: string }
-  | { t: 'проверка'; p: number; stat: Stat; dice: number[]; kept: number; value: number; mod: number; trump: number; dc: number; ok: boolean; auto?: true; adv: number; what?: string }
+  | { t: 'проверка'; p: number; stat: Stat; dice: number[]; kept: number; value: number; mod: number; trump: number; dc: number; ok: boolean; auto?: true; adv: number; what?: string; parts?: string[] }
   | { t: 'число'; p: number; param: string; from: number; to: number; delta: number; base?: number; parts?: [string, number][] }
   | { t: 'предмет'; p: number; name: string; how: 'получен' | 'потерян' | 'сыгран' | 'свадьба' }
   | { t: 'выбор'; p: number; label: string }

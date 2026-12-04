@@ -233,7 +233,9 @@ export function* runCheck(g: G, p: Player, check: Check, ctx: Ctx, askStat = fal
   const roll = auto || bribeFail ? { dice: [], sum: 0 } : roll3(g, best.a)
   const ok = !bribeFail && (auto || roll.sum + value + mod + trump >= best.dc)
   if (bribeFail) addParam(g, p, 'псих', -1, newCtx('правило'))
-  emit(g, { t: 'проверка', p: p.seat, stat, dice: roll.dice, kept: roll.sum, value, mod, trump, dc: best.dc, ok, adv: best.a, ...(auto ? { auto: true as const } : {}), ...(check.what ? { what: check.what } : {}) })
+  // Поправки по именам — для разбора броска на экране («Коллективизм #община +2», «раса в моде +1»); сумма — mod.
+  const parts = [...notes, ...best.s.parts, ...(ctx.penalty ? [`донос ${ctx.penalty > 0 ? '+' : ''}${ctx.penalty}`] : [])]
+  emit(g, { t: 'проверка', p: p.seat, stat, dice: roll.dice, kept: roll.sum, value, mod, trump, dc: best.dc, ok, adv: best.a, ...(auto ? { auto: true as const } : {}), ...(check.what ? { what: check.what } : {}), ...(parts.length ? { parts } : {}) })
   if (!ok) ctx.shared.failed = true
   // Поправки «до следующей проверки» сгорают.
   p.mods = p.mods.filter((m) => !(m.until === 'проверка' && modApplies(g, m, ctx)))

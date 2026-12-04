@@ -32,6 +32,8 @@ export function smartAnswer(g: G, req: Request, level: Level): string {
   if (open.length < 2) return open[0]?.id ?? req.options[0].id
   const ids = open.map((o) => o.id)
   const p = g.s.players[req.player]
+  // «Сказка»: пока мир и героя собирают, героя ещё нет — отвечаем простым правилом (иначе «Ход за ИИ» падал).
+  if (!p || req.type === 'сборка') return simple(g, req)
   const rand = aiRng(g, req, 0)
   // «Ход» (сыграть козырь, сиделка, скупка) и обязательные вопросы без выбора — не ошибаемся нарочно.
   if (L.blunder && req.type === 'карта' && rand() < L.blunder) return ids[Math.floor(rand() * ids.length)]

@@ -1,0 +1,215 @@
+/**
+ * Партия на телефоне (этап 5б): «стол Генерального инспектора», подключённый к движку.
+ * Начало — бланк Бюро и «Метрика»; дальше стол: мировые часы, личное дело, радио, кнопка хода; поверх — карта листом,
+ * бросок с разбором, бланки вопросов, окна «что вышло». Места ИИ ходят сами; их карты — только в журнале.
+ * Пробная партия (Trial.tsx) остаётся отладочным экраном.
+ */
+import { useState } from 'react'
+import '@fontsource/pt-serif/400.css'
+import '@fontsource/pt-serif/700.css'
+import '@fontsource/pt-serif/400-italic.css'
+import '@fontsource/pt-sans/400.css'
+import '@fontsource/pt-sans/700.css'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/600.css'
+import '../mock/mockup.css'
+import './game.css'
+import { CULTURE_AXES } from '../../data/schema.ts'
+import { aiAnswer } from '../../engine/ai/index.ts'
+import { Engine } from '../../engine/engine.ts'
+import type { GameConfig, GameState, Request, SaveFile } from '../../engine/types.ts'
+import { capital, glyphText } from '../text.ts'
+import { askNow, deckOfId, view, type Act, type CardEv } from './beats.ts'
+import { cardById, content } from './content.ts'
+import { Clock, Dossier, Metrika, MoveStrip, Radio } from './Desk.tsx'
+import { AskForm, CardSheet, DebugMenu, GameOver, NoticeSlip, RollPanel } from './Sheets.tsx'
+import { Setup } from './Setup.tsx'
+
+const KEY = 'zhizn.game.v1'
+interface Saved { save: SaveFile; metrika: boolean }
+
+function loadSaved(): Saved | null {
+  try { const raw = localStorage.getItem(KEY); return raw ? (JSON.parse(raw) as Saved) : null } catch { return null }
+}
+function store(e: Engine | null, metrika: boolean): void {
+  try { if (e) localStorage.setItem(KEY, JSON.stringify({ save: e.save(), metrika })); else localStorage.removeItem(KEY) } catch { /* место кончилось — играем без сохранения */ }
+}
+
+/** «Сказка»: что уже собрано в мире — под вопросом сборки. */
+function Draft({ s }: { s: GameState }) {
+  const d = s.world.draft
+  if (!d?.length) return null
+  const prof = Object.entries(s.world.cultures).map(([k, p]) => `${k}: ${CULTURE_AXES.flatMap(([a, b], i) => (p[i] ? [`${p[i] < 0 ? a : b}${Math.abs(p[i]) === 2 ? '!' : ''}`] : [])).join(', ') || 'ровная'}`)
+  return (
+    <div className="g-draft">
+      <h3 className="g-items-h">Мир в сборке</h3>
+      {d.map((c) => <p key={c.id}><b>{c.name}</b> — {glyphText(c.pos ?? '?')}{c.mainRaces.length ? `; расы: ${c.mainRaces.join(', ')}` : ''}{c.mainCultures.length ? `; культуры: ${c.mainCultures.join(', ')}` : ''}{c.ideology ? `; ${c.ideology}` : ''}</p>)}
+      {prof.length > 0 && <p className="g-small">Культуры (! — сильно): {prof.join(' · ')}</p>}
+    </div>
+  )
+}
+
+/** «Быль»: вопрос при рождении (предназначение рода и т. п.) — с записью о рождении героя, чтобы было ясно, о ком речь. */
+function Birth({ s, seat }: { s: GameState; seat: number }) {
+  const line = [...s.log].reverse().find((ev): ev is Extract<GameState['log'][number], { t: 'текст' }> => ev.t === 'текст' && ev.p === seat && /семья —/.test(ev.text))
+  if (!line) return null
+  return <p className="g-draft">{capital(line.text)}</p>
+}
+
+export default function Game({ onExit }: { onExit?: () => void }) {
+  // Движок меняется на месте, поэтому лежит в обёртке: новая обёртка — новый кадр.
+  const [box, setBox] = useState<{ e: Engine | null }>({ e: null })
+  const [saved, setSaved] = useState<Saved | null>(loadSaved)
+  const [metrika, setMetrika] = useState(false)
+  /** Сколько людей за столом уже приняли «Метрику»: каждый получает свою. */
+  const [accepted, setAccepted] = useState(0)
+  const [seen, setSeen] = useState(0)
+  const [acks, setAcks] = useState<Set<number>>(() => new Set())
+  const [acts, setActs] = useState<Act[]>([])
+  const [menu, setMenu] = useState(false)
+  const [looking, setLooking] = useState(false)
+  const [error, setError] = useState('')
+  const e = box.e
+
+  /** Любое действие с движком: ошибка не роняет экран, а показывается вместе с зерном. */
+  const act = (fn: (x: Engine | null) => Engine | null, metrikaNow = metrika) => {
+    let next = box.e
+    try { setError(''); next = fn(box.e) } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    store(next, metrikaNow)
+    setBox({ e: next })
+  }
+  const human = (x: Engine, seat: number | undefined) => seat !== undefined && !x.state.config.seats[seat]?.ai
+  /** «Ход за ИИ» у человека — ИИ «Нормально». */
+  const aiId = (x: Engine) => aiAnswer(x.g, x.pending!, x.state.config.seats[x.pending!.player]?.ai ?? 'normal')
+  /** Места ИИ ходят сами, пока вопрос не дойдёт до человека. */
+  const autoAI = (x: Engine | null) => {
+    if (!x) return x
+    for (let i = 0; i < 20000 && x.pending && !human(x, x.pending.player); i++) x.answer(aiId(x))
+    return x
+  }
+  const reset = () => { setSeen(0); setAcks(new Set()); setActs([]); setAccepted(0) }
+  const start = (config: GameConfig) => { reset(); setMetrika(false); act(() => autoAI(new Engine(content, config)), false) }
+  const resume = () => {
+    if (!saved) return
+    act(() => {
+      const y = Engine.load(content, saved.save)
+      reset()
+      setSeen(y.state.log.length)
+      setMetrika(saved.metrika)
+      return autoAI(y)
+    }, saved.metrika)
+  }
+  const answer = (id: string) => act((x) => {
+    const r = x?.pending
+    if (x && r && r.type === 'действие' && human(x, r.player) && id !== 'конец') {
+      const mark: Act = { at: x.state.log.length, label: capital(glyphText(r.options.find((o) => o.id === id)?.label ?? id)), p: r.player, id }
+      queueMicrotask(() => setActs((a) => [...a.slice(-30), mark]))
+    }
+    x?.answer(id)
+    return autoAI(x)
+  })
+  const skipTurn = () => act((x) => {
+    if (!x?.pending) return x
+    x.answer(aiId(x))
+    for (let i = 0; i < 500 && x.pending && x.pending.type !== 'ход'; i++) x.answer(aiId(x))
+    const n = x.state.log.length
+    queueMicrotask(() => setSeen(n))
+    return x
+  })
+  const skipAll = () => act((x) => {
+    for (let i = 0; x && i < 100000 && x.pending; i++) x.answer(aiId(x))
+    const n = x?.state.log.length ?? 0
+    queueMicrotask(() => setSeen(n))
+    return x
+  })
+  const undo = () => act((x) => {
+    if (!x) return x
+    const save = x.save()
+    if (!save.answers.length) return x
+    const y = Engine.load(content, { ...save, answers: save.answers.slice(0, -1) })
+    queueMicrotask(() => { setSeen((v) => Math.min(v, y.state.log.length)); setAcks(new Set()) })
+    return y
+  })
+  const quit = () => { store(null, false); setSaved(null); setError(''); setMetrika(false); setLooking(false); reset(); setBox({ e: null }) }
+
+  const menuItems = (req: Request | null): [string, () => void, boolean?][] => [
+    ['Ход за ИИ', skipTurn, !req], ['До конца за ИИ', skipAll, !req], ['Отменить ответ', undo, !req], ['Новая партия', quit],
+    ...(onExit ? [['Выйти к колодам', onExit] as [string, () => void]] : []),
+  ]
+
+  if (!e) {
+    return <div className="g-root"><div className="g-screen"><Setup onStart={start} onResume={resume} canResume={!!saved} />{error && <p className="g-error">Ошибка движка: {error}</p>}</div></div>
+  }
+
+  const s = e.state
+  const req = e.pending
+  // Подготовка: «Сказка» собирает мир и героев — бланк вопроса во весь экран со сводкой мира.
+  if (s.phase === 'подготовка' && req) {
+    return (
+      <div className="g-root"><div className="g-screen g-dark">
+        <AskForm s={s} req={req} onAnswer={answer}><Draft s={s} /><Birth s={s} seat={req.player} /></AskForm>
+        <button className="g-menu-btn" onClick={() => setMenu(true)} aria-label="меню">☰</button>
+        {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
+        {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
+      </div></div>
+    )
+  }
+  const humans = s.players.filter((p) => human(e, p.seat))
+  const reqPlayer = req && human(e, req.player) ? s.players[req.player] : undefined
+  const me = reqPlayer ?? (human(e, s.current) ? s.players[s.current] : undefined) ?? humans[0] ?? s.players[0]
+  if (!metrika && humans.length) {
+    const firstTurn = s.log.findIndex((ev) => ev.t === 'ход')
+    const who = humans[Math.min(accepted, humans.length - 1)]
+    const accept = () => {
+      if (accepted + 1 < humans.length) { setAccepted(accepted + 1); return }
+      setMetrika(true); setSeen(firstTurn < 0 ? s.log.length : firstTurn); store(e, true)
+    }
+    return <div className="g-root"><div className="g-screen g-dark"><Metrika key={who.seat} e={e} p={who} onAccept={accept} /></div></div>
+  }
+
+  const v = view({ log: s.log, seen, human: (seat) => human(e, seat), acks, acts, items: content.items })
+  const mode = askNow(v, req)
+  const ack = (i: number) => setAcks((a) => new Set(a).add(i))
+  // Бросок, который случился раньше карты или окна, идёт первым и один; внутри их такта — поверх листа.
+  const rollFirst = v.roll && v.roll.at < Math.min(v.notice?.at ?? Infinity, v.card?.at ?? Infinity)
+  const showNotice = v.notice && !rollFirst
+  const showCard = !showNotice && v.card && !rollFirst
+  const own = !!me && human(e, me.seat)
+  // Вопрос по общей карте («Мир», «Смута»), которую вытянул не этот игрок: лист этой карты, хотя в журнале её нет у него.
+  const pendingCard = mode === 'card' && req?.card && !v.card ? cardById(req.card) : undefined
+  const cardView = showCard && v.card ? v.card : pendingCard && req?.card
+    ? { at: s.log.length, end: s.log.length, ev: { t: 'карта', p: req.player, id: req.card, title: pendingCard.title, deck: deckOfId(req.card) } as CardEv }
+    : undefined
+  return (
+    <div className="g-root">
+      <div className="g-screen">
+        <div className="mk-screen">
+          <Clock s={s} mine={me?.country} />
+          {me && <Dossier key={me.seat} e={e} p={me} own={own} />}
+          <footer className="mk-bottom">
+            {me && <MoveStrip s={s} p={me} />}
+            {me && <Radio s={s} p={me} />}
+            <div className="mk-actions">
+              {mode === 'bar' && req ? (
+                <>
+                  <button className="mk-main" onClick={() => answer(req.options.find((o) => o.id === 'бросок' && !o.off)?.id ?? req.options.find((o) => !o.off)!.id)}>🎲 {req.options.some((o) => o.id === 'бросок') ? 'Бросить D6 — ход' : capital(glyphText(req.options.find((o) => !o.off)!.label))}</button>
+                  {req.options.filter((o) => !o.off && o.id !== 'бросок').map((o) => <button key={o.id} className="g-alt" title={o.note} onClick={() => answer(o.id)}>{capital(glyphText(o.label))}</button>)}
+                </>
+              ) : (
+                <span className="g-wait">{e.over ? 'Партия окончена' : req ? 'Сначала дочитай лист на столе' : 'Ходят другие инспекторы…'}</span>
+              )}
+              <button onClick={() => setMenu(true)} aria-label="меню">☰</button>
+            </div>
+          </footer>
+          {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} />}
+          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} />}
+          {v.roll && <RollPanel key={v.roll.at} ev={v.roll.ev} onNext={() => ack(v.roll!.at)} />}
+          {mode === 'form' && req && <AskForm s={s} req={req} onAnswer={answer} />}
+          {e.over && !looking && !v.card && !v.notice && !v.roll && <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />}
+          {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
+          {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
+        </div>
+      </div>
+    </div>
+  )
+}

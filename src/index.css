@@ -54,7 +54,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
 .cparsed { font-family: ui-monospace, 'Courier New', monospace; font-size: 0.75rem; color: #4E6B4A; }
 
 /* Вкладки и пробная партия */
-.tabs { display: flex; gap: 4px; max-width: 1200px; margin: 0 auto; padding: 8px 16px 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; max-width: 1200px; margin: 0 auto; padding: 8px 16px 0; }
 .tabs button, .trial button {
   font: inherit; padding: 6px 12px; border: 1px solid var(--line); background: #fffdf8; color: var(--ink); border-radius: 4px; cursor: pointer;
 }
