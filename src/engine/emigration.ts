@@ -296,12 +296,20 @@ export function* arrive(g: G, p: Player, dest: number, legal: boolean, kind: Kin
 
 // ── Аккультурация и гражданство на входе в отрезок ──────────────────────
 
+/**
+ * Культура героя (родная или приёмная у бикультурного) — основная в стране: врастать не во что. Аккультурация здесь
+ * не идёт, а её шаг для натурализации и гражданства выросшего считается пройденным (04.12, на подтверждение Августу).
+ */
+export const cultureHome = (p: Player, c: Country): boolean => c.mainCultures.includes(p.culture) || (!!p.culture2 && c.mainCultures.includes(p.culture2))
+/** Шаг аккультурации для гражданства: в стране своей культуры — полный. */
+export const accStep = (g: G, p: Player): number => (cultureHome(p, countryOf(g, p)) ? g.c.tables.emigration.acc.steps : p.counters['аккультурация'] ?? 0)
+
 /** Аккультурация: шаг 0–3; шаг 3 — бикультурность, до Зрелости можно полностью сменить культуру. */
 export function* acculturate(g: G, p: Player): Flow {
   const t = g.c.tables.emigration
   if (p.country === p.birthCountry || !p.alive || p.inst) return
   const c = countryOf(g, p)
-  if (c.mainCultures.includes(p.culture)) return
+  if (cultureHome(p, c)) return
   const stepNow = p.counters['аккультурация'] ?? 0
   if (stepNow < t.acc.steps) {
     const a = yield* ask(g, p, 'эмиграция', `Аккультурация в стране ${c.name}: шаг ${stepNow} из ${t.acc.steps}. Врастать в новую культуру или держаться своих?`, [
@@ -353,7 +361,7 @@ function* bicultural(g: G, p: Player, other: Culture): Flow {
 export function naturalize(g: G, p: Player): void {
   const t = g.c.tables.emigration
   if (p.citizenship.includes(p.country) || has(g, p, 'Без документов')) return
-  if ((p.counters['аккультурация'] ?? 0) < t.naturalize.step || (p.counters['Стаж здесь'] ?? 0) < t.naturalize.stazh) return
+  if (accStep(g, p) < t.naturalize.step || (p.counters['Стаж здесь'] ?? 0) < t.naturalize.stazh) return
   let ok = relation(g, p.birthCountry, p.country) === 'союз'
   if (!ok) {
     const roll = roll3(g)
@@ -378,7 +386,7 @@ export function grewUpCitizen(g: G, p: Player): void {
   if (p.citizenship.includes(p.country) || has(g, p, 'Без документов')) return
   const c = countryOf(g, p)
   const ethno = g.s.world.cultures[c.mainCultures[0]][CULTURE_AXES.findIndex(([a]) => a === 'Этноцентризм')] === -2
-  let ok = !ethno || (p.counters['аккультурация'] ?? 0) >= t.grewUp.step || relation(g, p.birthCountry, p.country) === 'союз'
+  let ok = !ethno || accStep(g, p) >= t.grewUp.step || relation(g, p.birthCountry, p.country) === 'союз'
   if (!ok) {
     const roll = roll3(g)
     ok = roll.sum + p.stats['Смекалка'] >= t.grewUp.dc

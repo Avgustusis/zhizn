@@ -40,8 +40,16 @@ export function stab(g: G, c: Country, n: number): void {
 /** Сдвинуть отношения пары на шаг: −1 хуже, +1 лучше. */
 export function shiftRelation(g: G, a: number, b: number, d: number): void {
   const k = relKey(a, b)
-  const i = STEPS.indexOf(g.s.world.relations[k])
-  g.s.world.relations[k] = STEPS[clamp(i + d, 0, 2)]
+  const was = g.s.world.relations[k]
+  const now = STEPS[clamp(STEPS.indexOf(was) + d, 0, 2)]
+  g.s.world.relations[k] = now
+  if (now !== was) relationNews(g, a, b, was, now)
+}
+
+/** Запись о смене отношений пары — для газеты «Мир» (этап 5в-3). */
+function relationNews(g: G, a: number, b: number, was: Relation, now: Relation): void {
+  const all = g.s.world.countries
+  emit(g, { t: 'мир', kind: 'отношения', cs: [a, b], text: `${all[a].name} и ${all[b].name}: ${was} → ${now}` })
 }
 
 // ── Предчувствие ────────────────────────────────────────────────────────
@@ -64,7 +72,7 @@ export function foresight(g: G): void {
 
 export function* worldTurn(g: G): Flow {
   g.s.worldTurns += 1
-  emit(g, { t: 'мир', text: `мировой ход ${g.s.worldTurns}` })
+  emit(g, { t: 'мир', kind: 'ход', text: `мировой ход ${g.s.worldTurns}` })
   // Всё «до следующего мирового хода» гаснет. Война идёт, пока её не решит «Фронт» или мир.
   for (const c of g.s.world.countries) delete c.suppressed
   for (const p of g.s.players.filter(alive)) {
@@ -91,7 +99,7 @@ export function* crisisCheck(g: G, c: Country, now: boolean): Flow {
     if (!now) stab(g, c, t.calm - (ideologyAgainstCulture(g, c) ? 1 : 0) - (c.alienated === 'Народ' ? 1 : 0))
     return
   }
-  emit(g, { t: 'мир', text: `${c.name}: кризис — выступает класс ${c.alienated} (стабильность ${c.stability})` })
+  emit(g, { t: 'мир', kind: 'кризис', c: c.id, text: `${c.name}: кризис — выступает класс ${c.alienated} (стабильность ${c.stability})` })
   yield* crisis(g, c)
 }
 
@@ -159,7 +167,7 @@ function* crisis(g: G, c: Country): Flow {
   }
   const roll = roll3(g).sum
   const changed = roll + influence >= t.change
-  emit(g, { t: 'мир', text: `${c.name}: исход 3d6 = ${roll}${influence ? `, влияние ${influence > 0 ? '+' : ''}${influence}` : ''} — ${changed ? 'власть меняется' : 'кризис подавлен'}` })
+  emit(g, { t: 'мир', kind: changed ? 'власть' : 'подавление', c: c.id, text: `${c.name}: исход 3d6 = ${roll}${influence ? `, влияние ${influence > 0 ? '+' : ''}${influence}` : ''} — ${changed ? 'власть меняется' : 'кризис подавлен'}` })
   if (!changed) {
     stab(g, c, t.suppressed)
     c.suppressed = true
@@ -189,11 +197,11 @@ export function* powerChange(g: G, c: Country, sides = new Map<number, Side>()):
   const ar = die(g, 6)
   if (ar <= t.oldDominantUpTo && oldDom !== c.dominant) c.alienated = oldDom
   else { let a = classesFor(g, c.ideology).alienated; while (a === c.dominant) a = classesFor(g, c.ideology).alienated; c.alienated = a }
-  emit(g, { t: 'мир', text: `${c.name}: новый отчуждённый: d6 = ${ar} → ${ar <= t.oldDominantUpTo ? (oldDom !== c.dominant ? `бывший доминирующий (${c.alienated})` : `бывший доминирующий снова правит — по таблице: ${c.alienated}`) : `по таблице «Идеологии и классы»: ${c.alienated}`}` })
+  emit(g, { t: 'мир', kind: 'власть', c: c.id, text: `${c.name}: новый отчуждённый: d6 = ${ar} → ${ar <= t.oldDominantUpTo ? (oldDom !== c.dominant ? `бывший доминирующий (${c.alienated})` : `бывший доминирующий снова правит — по таблице: ${c.alienated}`) : `по таблице «Идеологии и классы»: ${c.alienated}`}` })
   c.stability = Math.min(t.after, g.c.tables.world.stabilityCap[c.ideology] ?? t.after)
   c.powerChanges += 1
   delete c.embargo
-  emit(g, { t: 'мир', text: `${c.name}: смена власти — ${c.ideology}; правит ${c.dominant}, отчуждён ${c.alienated}` })
+  emit(g, { t: 'мир', kind: 'власть', c: c.id, text: `${c.name}: смена власти — ${c.ideology}; правит ${c.dominant}, отчуждён ${c.alienated}` })
   if (c.ideology === 'Госсоциализм') yield* nationalize(g, c.id)
   // Отношения с каждой страной: d6 1 — хуже, 6 — лучше.
   for (const o of g.s.world.countries) {
@@ -352,7 +360,7 @@ function drawPile(g: G, deck: string): Card | undefined {
     used.push(id)
     const card = g.cards.get(id)!.card
     // В мире одна война за раз: «Война» и «Мировая война» во время войны — в сброс, тянут следующую.
-    if (deck === 'мир' && g.s.war && isWarCard(card)) { emit(g, { t: 'мир', text: `«${card.title}» во время войны — в сброс` }); continue }
+    if (deck === 'мир' && g.s.war && isWarCard(card)) { emit(g, { t: 'мир', kind: 'карта', card: card.id, text: `«${card.title}» во время войны — в сброс` }); continue }
     if (!card.requires || g.s.config.span === 'lineage' || !JSON.stringify(card.requires).includes('"lineage"')) return card
   }
   return undefined
@@ -400,9 +408,10 @@ function targetOf(g: G, card: Card): number[] | undefined {
 function* worldCard(g: G): Flow {
   const card = drawPile(g, 'мир')
   if (!card) return
-  emit(g, { t: 'мир', text: `«Мир»: ${card.title}` })
+  // Цель выбирается до записи заголовка: газете «Мир» нужно, где случилось (бросков это не меняет).
   const targets = targetOf(g, card)
-  if (targets === undefined) { emit(g, { t: 'мир', text: 'подходящей страны нет — как «Спокойные годы»' }); return }
+  emit(g, { t: 'мир', kind: 'карта', card: card.id, ...(targets?.length ? { cs: targets } : {}), text: `«Мир»: ${card.title}` })
+  if (targets === undefined) { emit(g, { t: 'мир', kind: 'карта', card: card.id, text: 'подходящей страны нет — как «Спокойные годы»' }); return }
   const holder = g.s.players.find(alive)
   const pair: number[] = []
   // Часть страны: условия читаются на самой стране.
@@ -429,7 +438,7 @@ function* runCountry(g: G, proxy: Player, nodes: Node[], ctx: Ctx, pair: number[
   for (const n of nodes) {
     // Стабильность воюющих при объявлении уже учла война (declareWar).
     if ('stab' in n) { if (!g.s.war?.declaring) stab(g, g.s.world.countries[ctx.target ?? proxy.country], n.stab) }
-    else if ('say' in n) emit(g, { t: 'мир', text: n.say })
+    else if ('say' in n) emit(g, { t: 'мир', kind: 'карта', ...(ctx.card ? { card: ctx.card } : {}), ...(ctx.target !== undefined ? { c: ctx.target } : {}), text: n.say })
     else if ('if' in n) yield* runCountry(g, proxy, cond(g, proxy, n.if, ctx) ? n.then : n.else ?? [], ctx, pair)
     else if ('rule' in n) yield* countryRule(g, n.rule, n.arg, ctx, pair)
   }
@@ -445,10 +454,10 @@ function* countryRule(g: G, rule: string, arg: string | undefined, ctx: Ctx, pai
     const w = g.s.war
     if (w) { pair.push(...w.sides[0], ...w.sides[1]); yield* endWar(g, 'мир'); return }
     const hostile = pairsOf('вражда')
-    if (hostile.length) { const [a, b] = pick(g, hostile); g.s.world.relations[relKey(a, b)] = 'нейтралитет'; stab(g, all[a], 1); stab(g, all[b], 1); pair.push(a, b); return }
+    if (hostile.length) { const [a, b] = pick(g, hostile); g.s.world.relations[relKey(a, b)] = 'нейтралитет'; relationNews(g, a, b, 'вражда', 'нейтралитет'); stab(g, all[a], 1); stab(g, all[b], 1); pair.push(a, b); return }
     const neutral = pairsOf('нейтралитет')
-    if (neutral.length && die(g, 6) >= 5) { const [a, b] = pick(g, neutral); g.s.world.relations[relKey(a, b)] = 'союз'; pair.push(a, b) }
-  } else if (rule === 'отношения') emit(g, { t: 'мир', text: `отношения: ${arg ?? ''}` })
+    if (neutral.length && die(g, 6) >= 5) { const [a, b] = pick(g, neutral); g.s.world.relations[relKey(a, b)] = 'союз'; relationNews(g, a, b, 'нейтралитет', 'союз'); pair.push(a, b) }
+  } else if (rule === 'отношения') emit(g, { t: 'мир', kind: 'отношения', text: `отношения: ${arg ?? ''}` })
   else if (rule === 'новая земля') emit(g, { t: 'мир', text: 'открываются «Земли за ледником» (режим «Род»)' })
 }
 

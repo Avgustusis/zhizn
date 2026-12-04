@@ -377,6 +377,12 @@ export interface Request {
   options: Option[]
 }
 
+/**
+ * Вид мирового события (для газеты «Мир» на экране): ход, страна при сборке, карта «Мир», кризис, подавление, смена власти,
+ * общественный след, карта политики, война, отношения. c — страна события, cs — все задетые страны (цели карты, пара отношений).
+ */
+export type WorldKind = 'ход' | 'страна' | 'карта' | 'кризис' | 'подавление' | 'власть' | 'след' | 'политика' | 'война' | 'отношения'
+
 export type LogEvent =
   | { t: 'ход'; p: number; round: number }
   | { t: 'бросок'; p: number; die: number; value: number; why: string }
@@ -396,7 +402,7 @@ export type LogEvent =
   | { t: 'счастье'; p: number; from: number; to: number }
   | { t: 'смерть'; p: number; cause: string }
   | { t: 'финал'; p: number }
-  | { t: 'мир'; text: string }
+  | { t: 'мир'; text: string; kind?: WorldKind; c?: number; cs?: number[]; card?: string }
   | { t: 'фронт'; text: string; mark?: number; p?: number }
   | { t: 'этап3'; p: number; rule: string }
 

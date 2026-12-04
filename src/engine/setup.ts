@@ -108,7 +108,7 @@ export function setupWorld(g: G): void {
     const rel: Relation = r <= t.relations['вражда'] ? 'вражда' : r <= t.relations['нейтралитет'] ? 'нейтралитет' : 'союз'
     g.s.world.relations[`${a}-${b}`] = rel
   }
-  for (const c of g.s.world.countries) emit(g, { t: 'мир', text: `${c.name}: ${c.pos}, ${c.ideology}; правит ${c.dominant}, отчуждён ${c.alienated}; стабильность ${c.stability}` })
+  for (const c of g.s.world.countries) emit(g, { t: 'мир', kind: 'страна', c: c.id, text: `${c.name}: ${c.pos}, ${c.ideology}; правит ${c.dominant}, отчуждён ${c.alienated}; стабильность ${c.stability}` })
 }
 
 /** Стопки: колоды событий (стопка класса — у каждого класса своя), люди, «Верхи», «Дно», смыслы. */

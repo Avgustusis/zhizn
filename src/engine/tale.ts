@@ -111,7 +111,7 @@ export function* taleWorld(g: G): Flow {
     rollFashion(g, c)
     return c
   })
-  for (const c of g.s.world.countries) emit(g, { t: 'мир', text: `${c.name}: ${c.pos}, ${c.ideology}; правит ${c.dominant}, отчуждён ${c.alienated}; стабильность ${c.stability}` })
+  for (const c of g.s.world.countries) emit(g, { t: 'мир', kind: 'страна', c: c.id, text: `${c.name}: ${c.pos}, ${c.ideology}; правит ${c.dominant}, отчуждён ${c.alienated}; стабильность ${c.stability}` })
 }
 
 /** Население одной страны («Типы стран»): тип, основные расы и культуры (1 или 2–3), меньшинства (0–3; расы — только в гомогенной). */

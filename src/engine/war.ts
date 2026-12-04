@@ -177,7 +177,7 @@ export function declareWar(g: G, world: boolean): number[] {
   g.s.war = w
   for (const id of members(w)) { all[id].war = true; stab(g, all[id], world ? t.declare.world : t.declare.local) }
   if (world) for (const c of all) if (!c.war) stab(g, c, t.declare.neutral)
-  emit(g, { t: 'мир', text: `${world ? 'мировая война' : 'война'}: ${names(g, sides[0])} против ${names(g, sides[1])}; метка «Фронта» на 0` })
+  emit(g, { t: 'мир', kind: 'война', text: `${world ? 'мировая война' : 'война'}: ${names(g, sides[0])} против ${names(g, sides[1])}; метка «Фронта» на 0` })
   return members(w)
 }
 
@@ -545,7 +545,7 @@ export function* endWar(g: G, how: 0 | 1 | 'мир'): Flow {
   w.closing = true
   const t = T(g)
   const all = g.s.world.countries
-  emit(g, { t: 'мир', text: how === 'мир' ? `война окончена миром: ${names(g, members(w))}` : `победа: ${names(g, w.sides[how])} над ${names(g, w.sides[1 - how])} (кругов ${w.rounds})` })
+  emit(g, { t: 'мир', kind: 'война', text: how === 'мир' ? `война окончена миром: ${names(g, members(w))}` : `победа: ${names(g, w.sides[how])} над ${names(g, w.sides[1 - how])} (кругов ${w.rounds})` })
   for (const p of soldiers(g, w)) {
     const side = p.inst!.side!
     if (how === 'мир') { offFront(g, p, 'домой (мир)'); continue }
@@ -583,7 +583,7 @@ export function* coupPeace(g: G, c: Country): Flow {
   const peace = w.declaring ? die(g, 12) >= t.declarePeace : die(g, 6) >= t.coupPeace
   if (!peace) return
   if (w.sides[side][0] === c.id) {
-    emit(g, { t: 'мир', text: `${c.name}: новая власть просит мира` })
+    emit(g, { t: 'мир', kind: 'война', c: c.id, text: `${c.name}: новая власть просит мира` })
     count0(g, 'мир после смены власти')
     yield* endWar(g, 'мир')
     return
@@ -591,7 +591,7 @@ export function* coupPeace(g: G, c: Country): Flow {
   // Член коалиции выходит из войны: его солдаты едут домой.
   w.sides[side] = w.sides[side].filter((id) => id !== c.id)
   c.war = false
-  emit(g, { t: 'мир', text: `${c.name}: новая власть выходит из войны` })
+  emit(g, { t: 'мир', kind: 'война', c: c.id, text: `${c.name}: новая власть выходит из войны` })
   for (const p of soldiers(g, w)) if (p.country === c.id && !p.inst!.foreign) offFront(g, p, 'домой (страна вышла из войны)')
 }
 
@@ -603,14 +603,14 @@ function* outcome(g: G, wi: number, li: number): Flow {
   let res = t.outcome.find(([hi]) => r <= hi)![1]
   if (res === 'геноцид' && !(t.genocideBy.includes(W.ideology) && groupsOf(L).length > 1)) res = t.genocideElse[W.ideology] ?? 'оккупация'
   if (res === 'грабёж' && t.noPlunder.includes(W.ideology)) res = 'смена режима'
-  emit(g, { t: 'мир', text: `итог войны для ${L.name}: d6 = ${r} — ${res}` })
+  emit(g, { t: 'мир', kind: 'война', c: L.id, text: `итог войны для ${L.name}: d6 = ${r} — ${res}` })
   count0(g, `итог: ${res}`)
   if (res === 'оккупация' || res === 'смена режима') yield* tribunal(g, li)
   if (res === 'оккупация') yield* occupy(g, W, L)
   else if (res === 'смена режима') yield* regime(g, W, L)
   else if (res === 'грабёж') {
     if (RANK[L.pos] > RANK[W.pos]) { const x = L.pos; L.pos = W.pos; W.pos = x } else L.pos = (['периферия', 'периферия', 'полупериферия'] as const)[RANK[L.pos]]
-    emit(g, { t: 'мир', text: `грабёж: ${W.name} — ${W.pos}, ${L.name} — ${L.pos}` })
+    emit(g, { t: 'мир', kind: 'война', c: L.id, text: `грабёж: ${W.name} — ${W.pos}, ${L.name} — ${L.pos}` })
   } else yield* genocide(g, W, L)
 }
 
@@ -661,7 +661,7 @@ function* regime(g: G, W: Country, L: Country): Flow {
   L.stability = Math.min(T(g).regimeStab, g.c.tables.world.stabilityCap[L.ideology] ?? 10)
   L.powerChanges += 1
   delete L.embargo
-  emit(g, { t: 'мир', text: `${L.name}: смена режима — ${L.ideology}; правит ${L.dominant}, отчуждён ${L.alienated}` })
+  emit(g, { t: 'мир', kind: 'власть', c: L.id, text: `${L.name}: смена режима — ${L.ideology}; правит ${L.dominant}, отчуждён ${L.alienated}` })
   if (L.ideology === 'Госсоциализм') yield* nationalize(g, L.id)
   // Победители «Смуты» — принявшие новую власть.
   const sides = new Map<number, 'за' | 'против' | 'в стороне'>()
@@ -691,7 +691,7 @@ function* genocide(g: G, W: Country, L: Country): Flow {
   const groups = groupsOf(L)
   const gr = groups[rnd(g, groups.length)]
   const label = gr.main ? `основная группа (${[...L.mainRaces, ...L.mainCultures].join(', ')})` : (gr.race ?? gr.culture)!
-  emit(g, { t: 'мир', text: `геноцид: ${W.name} — ${L.name}, ${label}` })
+  emit(g, { t: 'мир', kind: 'война', c: L.id, text: `геноцид: ${W.name} — ${L.name}, ${label}` })
   // Куда уходит группа: страна, которая не воюет и не национализм.
   const safe = all.filter((c) => c.id !== L.id && c.ideology !== 'Национализм' && !c.war)
   const dest = safe.length ? pick(g, safe) : undefined
@@ -753,7 +753,7 @@ export function* warWorldStart(g: G): Flow {
   for (const c of all) {
     if (c.occupied !== undefined && g.s.worldTurns > c.occupied) {
       delete c.occupied
-      emit(g, { t: 'мир', text: `${c.name}: оккупация кончилась` })
+      emit(g, { t: 'мир', kind: 'война', c: c.id, text: `${c.name}: оккупация кончилась` })
       for (const p of g.s.players.filter((x) => alive(x) && x.country === c.id && x.rules['оккупация'])) {
         const side = p.rules['оккупация'].arg
         delete p.rules['оккупация']

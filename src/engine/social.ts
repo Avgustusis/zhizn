@@ -41,7 +41,7 @@ export function traceRule(g: G, p: Player, arg = 'свой'): void {
 /** Фон: бросок кризиса не дотянул до кризиса трёх очков или меньше — отчуждённый класс кладёт жетон своего канала. */
 export function nearMiss(g: G, c: Country, roll: number, dc: number): void {
   if (roll < dc && roll >= dc - T(g).nearMiss && placeTrace(g, c, T(g).channels[c.alienated])) {
-    emit(g, { t: 'мир', text: `${c.name}: недовольство без кризиса — СЛЕД «${T(g).channels[c.alienated]}» (${c.alienated})` })
+    emit(g, { t: 'мир', kind: 'след', c: c.id, text: `${c.name}: недовольство без кризиса — СЛЕД «${T(g).channels[c.alienated]}» (${c.alienated})` })
   }
 }
 
@@ -75,7 +75,7 @@ export function* socialWorld(g: G): Flow {
       const stat = (g.s.stats ??= {})
       stat[`след: ${kind}`] = (stat[`след: ${kind}`] ?? 0) + 1
       if (who.length) stat['след: исход с жетоном игрока'] = (stat['след: исход с жетоном игрока'] ?? 0) + 1
-      emit(g, { t: 'мир', text: `${c.name}: СЛЕД «${channel}» — d6 ${r}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''} — ${kind}` })
+      emit(g, { t: 'мир', kind: 'след', c: c.id, text: `${c.name}: СЛЕД «${channel}» — d6 ${r}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''} — ${kind}` })
       c.trace![channel] = 0
       if (c.traceWho) delete c.traceWho[channel]
       if (kind === 'имитация') continue
@@ -83,7 +83,7 @@ export function* socialWorld(g: G): Flow {
       const card = t.policies.find((x) => x.channel === channel && x.kind === want)!
       c.policies.push({ title: card.title, channel, kind, cls, add: kind === 'уступка' ? t.concession.income : t.suppression.income, until: g.s.worldTurns + t.turns })
       ;(g.s.chronicle ??= []).push({ worldTurn: g.s.worldTurns, country: c.id, text: `«${card.title}». ${card.headline}` })
-      emit(g, { t: 'мир', text: `${c.name}: карта политики «${card.title}» — ${card.headline} Класс ${cls}: доход ${kind === 'уступка' ? '+1' : '−1'} на ${t.turns} мировых ходов` })
+      emit(g, { t: 'мир', kind: 'политика', c: c.id, text: `${c.name}: карта политики «${card.title}» — ${card.headline} Класс ${cls}: доход ${kind === 'уступка' ? '+1' : '−1'} на ${t.turns} мировых ходов` })
       const people = g.s.players.filter((p) => alive(p) && p.country === c.id)
       if (kind === 'уступка') {
         // Кто-то платит за уступку: все остальные жители страны −1 возм. сразу.

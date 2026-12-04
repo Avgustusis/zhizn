@@ -1,6 +1,6 @@
 /**
- * Стол Генерального инспектора (этап 5б-2): мировые часы, личное дело (Дело, Журнал, Предметы, Смысл), радио «Общая волна»,
- * «Метрика» рождения. Вид — макет 5а (src/ui/mock), данные — состояние движка.
+ * Стол Генерального инспектора (этап 5б-2): мировые часы, личное дело (Дело, Журнал, Предметы, Паспорт, Смысл, Мир, Бюро),
+ * радио «Общая волна», «Метрика» рождения. Вид — макет 5а (src/ui/mock), данные — состояние движка.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CHAR_AXES, CULTURE_AXES, SEGMENTS, STATS } from '../../data/schema.ts'
@@ -15,7 +15,11 @@ import { glyphText } from '../text.ts'
 import { artUrl, countryColor, countryShort, itemLook, RADIO_MUSIC, raceArt, stampLines, type DocKind } from './art.ts'
 import { lastMove } from './beats.ts'
 import { content, signed, splitName, yearOf } from './content.ts'
+import { Bureau } from './Bureau.tsx'
+import { Paper } from './Paper.tsx'
+import { Passport } from './Passport.tsx'
 import { DieChip } from './Sheets.tsx'
+import './tabs.css'
 
 const caps = content.tables.caps
 const hasP = (ev: LogEvent): ev is Extract<LogEvent, { p: number }> => 'p' in ev && typeof ev.p === 'number'
@@ -114,28 +118,48 @@ export function Stamp({ text, kind, big }: { text: string; kind: 'stigma' | 'sta
 const poles = (vals: number[], axes: readonly (readonly [string, string])[]) =>
   [2, 1].flatMap((lvl) => axes.flatMap(([a, b], i) => (Math.abs(vals[i]) === lvl ? [`${vals[i] < 0 ? a : b}${lvl === 2 ? ' (сильно)' : ''}`] : [])))
 
-type Tab = 'дело' | 'журнал' | 'предметы' | 'смысл'
-const TABS: [Tab, string][] = [['дело', 'Дело'], ['журнал', 'Журнал'], ['предметы', 'Предметы'], ['смысл', 'Смысл 🔒']]
+type Tab = 'дело' | 'журнал' | 'предметы' | 'паспорт' | 'смысл' | 'мир' | 'бюро'
+/** Вкладки: свои листы дела, затем общие — газета «Мир» и шкаф «Бюро» (Август 04.12: «Мир» — правее «Смысла»). */
+const TABS: [Tab, string][] = [['дело', 'Дело'], ['журнал', 'Журнал'], ['предметы', 'Предметы'], ['паспорт', 'Паспорт'], ['смысл', 'Смысл 🔒'], ['мир', 'Мир'], ['бюро', 'Бюро']]
+/** Вкладки со своей бумагой: газета, паспортная книжка, шкаф. Шапка формы Ж-1 у них не нужна. */
+const OWN_PAPER: Partial<Record<Tab, string>> = { 'паспорт': 'g-sheet-pass', 'мир': 'g-sheet-news', 'бюро': 'g-sheet-bureau' }
 
 /** Личное дело (форма Ж-1). own — дело того, кто сейчас держит телефон: только ему видна вкладка «Смысл». */
 export function Dossier({ e, p, own }: { e: Engine; p: Player; own: boolean }) {
   const [tab, setTab] = useState<Tab>('дело')
+  const strip = useRef<HTMLDivElement | null>(null)
+  const sheet = useRef<HTMLDivElement | null>(null)
   const name = splitName(p.name)
   const stamp = !p.alive ? ['Дело', 'закрыто'] : p.finished ? ['Финал', 'пройден'] : ['Дело', 'открыто']
+  const tabs = TABS.filter(([id]) => own || id !== 'смысл')
+  const shown = tabs.some(([id]) => id === tab) ? tab : 'дело'
+  // Вкладок больше, чем влезает в телефон: выбранная прокручивается в полосе на виду, лист — к началу.
+  useEffect(() => {
+    strip.current?.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    sheet.current?.scrollTo?.({ top: 0 })
+  }, [shown])
+  const paper = OWN_PAPER[shown]
   return (
     <section className="mk-folder">
-      <div className="mk-tabs">{TABS.filter(([id]) => own || id !== 'смысл').map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
-      <div className="mk-sheet">
-        <div className="mk-sheet-head">
-          <span className="mk-form">Бюро переписи · форма Ж-1</span>
-          <span className={'mk-stamp-open' + (!p.alive ? ' g-ink' : '')}>{stamp[0]}<br />{stamp[1]}</span>
-        </div>
-        {name.no && <h1 className="mk-no">№ {name.no}</h1>}
-        <p className="mk-call">«{name.call}»</p>
-        {tab === 'дело' && <Front e={e} p={p} />}
-        {tab === 'журнал' && <Journal s={e.state} p={p} all />}
-        {tab === 'предметы' && <Items p={p} />}
-        {tab === 'смысл' && own && <Meaning e={e} p={p} />}
+      <div className="mk-tabs g-tabs" ref={strip} role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={shown === id} className={shown === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
+      <div className={'mk-sheet' + (paper ? ` ${paper}` : '')} ref={sheet}>
+        {!paper && (
+          <>
+            <div className="mk-sheet-head">
+              <span className="mk-form">Бюро переписи · форма Ж-1</span>
+              <span className={'mk-stamp-open' + (!p.alive ? ' g-ink' : '')}>{stamp[0]}<br />{stamp[1]}</span>
+            </div>
+            {name.no && <h1 className="mk-no">№ {name.no}</h1>}
+            <p className="mk-call">«{name.call}»</p>
+          </>
+        )}
+        {shown === 'дело' && <Front e={e} p={p} />}
+        {shown === 'журнал' && <Journal s={e.state} p={p} all />}
+        {shown === 'предметы' && <Items p={p} />}
+        {shown === 'паспорт' && <Passport e={e} p={p} />}
+        {shown === 'смысл' && own && <Meaning e={e} p={p} />}
+        {shown === 'мир' && <Paper s={e.state} country={p.country} seat={p.seat} year={yearOf(p)} />}
+        {shown === 'бюро' && <Bureau />}
       </div>
     </section>
   )
