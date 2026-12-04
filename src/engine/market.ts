@@ -3,7 +3,7 @@
  * Доход и износ (концепция, «Работа»), своё дело, обязательные траты и пенсия, обряд, знакомство в городе.
  * Сами действия и их цены — данные: src/data/market.ts.
  */
-import { CHAR_AXES } from '../data/schema.ts'
+import { CHAR_AXES, charAxisName } from '../data/schema.ts'
 import { ask, countryOf, die, emit, roll3, say, segName, shuffle, step, type Flow, type G } from './core.ts'
 import { charAxisOf, cultureAxisOf, has, isMinority, kindOf, newCtx, pairOf, type Ctx } from './cond.ts'
 import { addParam, charStep, count, enterInst, gainItem, removeHeld, rollDie, setClass, visit, wed } from './change.ts'
@@ -14,7 +14,7 @@ import { gateNote, gateOf, gateRoll } from './turn.ts'
 import { pensionStazh } from './items.ts'
 import { burnout } from './poles.ts'
 import { legalize } from './emigration.ts'
-import type { CharPole, Cls, Held, Player, Stat } from './types.ts'
+import type { CharPole, Cls, Held, Option, Player, Stat } from './types.ts'
 
 // ── Доход ───────────────────────────────────────────────────────────────
 
@@ -323,15 +323,26 @@ export function* acquaintance(g: G, p: Player): Flow {
   pile.push(n)
   const m = b.deck!.find((x) => String(x.n) === n)!
   say(g, p, `${b.name}: «${m.title}». ${m.text}`)
-  // Шаг к одному из полюсов встречи — или к нулю по одной из её осей.
-  const opts: { id: string; label: string }[] = m.poles.map((pole) => ({ id: `к:${pole}`, label: `шаг к полюсу «${pole}»` }))
+  // Шаг к одному из полюсов встречи — или к нулю по одной из её осей (к нулю — только с оси, где не ноль).
+  // Вариант — предложением из src/data/meetings.md, сам шаг — мелкой припиской под ним (Август, 04.12).
+  const cap = g.c.tables.caps.character
+  const opts: Option[] = m.poles.map((pole) => {
+    const [axis, dir] = charAxisOf(pole)
+    const step = `шаг к полюсу «${pole}»${p.character[axis] === dir * cap ? ' (характер уже на пределе)' : ''}`
+    const words = m.say?.[pole]
+    return { id: `к:${pole}`, label: words ?? step, ...(words ? { note: step } : {}) }
+  })
   for (const pole of m.poles) {
     const [axis] = charAxisOf(pole)
     const v = p.character[axis]
-    if (v) opts.push({ id: `ноль:${axis}`, label: `отойти от «${v < 0 ? CHAR_AXES[axis][0] : CHAR_AXES[axis][1]}» (шаг к нулю)` })
+    if (!v) continue
+    const step = `шаг к нулю: отойти от «${v < 0 ? CHAR_AXES[axis][0] : CHAR_AXES[axis][1]}»`
+    const words = m.zero?.[charAxisName(axis)]
+    opts.push({ id: `ноль:${axis}`, label: words ?? step, ...(words ? { note: step } : {}) })
   }
   const unique = opts.filter((o, i) => opts.findIndex((x) => x.id === o.id) === i)
-  const a = yield* ask(g, p, 'карта', `${b.name}: «${m.title}». ${m.text} Как поступаешь?`, unique, { force: true })
+  // Метка «встреча:Здание» — для шапки бланка (здание и его картинка); карты с таким id нет, вопрос идёт бланком.
+  const a = yield* ask(g, p, 'карта', `${b.name}: «${m.title}». ${m.text} Как поступаешь?`, unique, { force: true, card: `встреча:${b.id}` })
   if (a.startsWith('к:')) stepChar(g, p, a.slice(2) as CharPole)
   else {
     const axis = Number(a.slice(5))

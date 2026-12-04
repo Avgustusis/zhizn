@@ -13,7 +13,7 @@ import { Rich } from '../Rich.tsx'
 import { capital, compactLines, glyphText, noteBeyondLabel, optionWords, traceChannel } from '../text.ts'
 import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, placeTitle, youthArt } from './art.ts'
 import { useChoice } from './choice.ts'
-import { noteWithoutCost } from './city.ts'
+import { buildingArt, meetingOf, noteWithoutCost } from './city.ts'
 import { lastMove, parsePart, type CardEv, type CellEv, type CheckEv, type MoveEv, type Notice } from './beats.ts'
 import { actionById, cardById, content, signed, splitName } from './content.ts'
 import { CostChips } from './Slots.tsx'
@@ -285,19 +285,28 @@ const TYPE_LABEL: Record<string, string> = {
   'кризис': 'Кризис', 'сборка': 'Сказка', 'характеристика': 'Проверка', 'проверка': 'Проверка', 'отмена': 'Отмена', 'сброс': 'Сброс', 'карта': 'Решение', 'ход': 'Ход',
 }
 
+const quoted = (t: string) => (t.startsWith('«') ? t : `«${t}»`)
+
 /** Бланк вопроса движка (рынок, эмиграция, война, класс, предмет, кризис, смысл…). */
 export function AskForm({ s, req, onAnswer, children }: { s: GameState; req: Request; onAnswer: (id: string) => void; children?: ReactNode }) {
   const who = splitName(s.players[req.player]?.name ?? s.config.seats[req.player]?.name ?? '')
   const country = req.type === 'эмиграция'
   // Выбор внутри действия рынка («Семья: +2 возм. или +2 псих.») — с именем места и действия.
   const action = req.card && req.type === 'карта' ? actionById(req.card) : undefined
-  const kind = action ? `Рынок · ${placeTitle(action.place ?? '')}` : TYPE_LABEL[req.type] ?? 'Вопрос'
+  // Встреча в Городе — с картинкой здания и названием встречи; варианты — предложениями, шаг характера мелко (5в-6).
+  const meet = meetingOf(req)
+  const art = meet && buildingArt(meet.b.id)
+  const acq = content.tables.city
+  const kind = meet ? 'Знакомство в Городе' : action ? `Рынок · ${placeTitle(action.place ?? '')}` : TYPE_LABEL[req.type] ?? 'Вопрос'
   return (
     <div className="g-overlay g-overlay-form">
       <article className="g-form g-ask" key={req.n}>
         <p className="mk-form">{kind} · «{who.call}»</p>
+        {art && <img className="g-meet-art" src={artUrl(art)} alt="" />}
+        {meet && <p className="g-ask-what">{meet.b.name} · {quoted(meet.m.title)} <small className="g-muted">{meet.b.ring}</small></p>}
         {action && <p className="g-ask-what">{capital(glyphText(action.label))}</p>}
-        <p className="g-ask-q"><Rich text={capital(req.text)} /></p>
+        <p className="g-ask-q"><Rich text={capital(meet ? `${meet.m.text} Как поступаешь?` : req.text)} /></p>
+        {meet?.m.acquaintance && <p className="g-meet-acq">📇 После ответа — бросок на знакомого: d6 {acq.acqFrom - (meet.b.ring === 'центр' ? acq.acqCenterBonus : 0)}–6.</p>}
         {children}
         {/* Главный вопрос рынка — экран Города (City.tsx); здесь — прочие вопросы, в том числе «Контора: какое дело открыть?». */}
         <div className={country ? 'g-countries' : ''}>

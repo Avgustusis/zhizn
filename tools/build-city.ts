@@ -4,9 +4,11 @@
  * Здания и кольца — из таблицы «Здания» концепции (раздел «Город и знакомства»),
  * встречи — из reference/docs/acquaintances.md. Полюса характера пишутся в документе в дательном падеже
  * («к Усердию»), в данных — именем полюса («Усердие»).
+ * Варианты ответа словами (Август, 04.12, этап 5в-6) — из src/data/meetings.md: на каждый полюс встречи
+ * и на шаг к нулю по каждой её оси; сборка останавливается, если варианта нет, он лишний или название не то.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { CityFile, CHAR_POLES } from '../src/data/schema.ts'
+import { CityFile, CHAR_AXES, CHAR_POLES, charAxisName } from '../src/data/schema.ts'
 import { readTable } from './events-md.ts'
 import { compactJson } from './json-compact.ts'
 
@@ -56,6 +58,56 @@ for (let i = 0; i < lines.length; i++) {
   })
 }
 
+// ── Варианты ответа словами: «## Здание», строки «| № | Встреча | Шаг | Предложение |» ──
+type Words = { title: string; say: Record<string, string>; zero: Record<string, string> }
+const said: Record<string, Map<number, Words>> = {}
+const axisByName = new Map(CHAR_AXES.map((_, i) => [charAxisName(i), i]))
+let at: string | undefined
+for (const [i, line] of readFileSync('src/data/meetings.md', 'utf8').split('\n').entries()) {
+  const where = `meetings.md:${i + 1}`
+  if (/^# /.test(line)) { at = undefined; continue }
+  const h = line.match(/^## (.+)$/)
+  if (h) {
+    at = h[1].trim()
+    if (said[at]) throw new Error(`${where}: здание «${at}» второй раз`)
+    said[at] = new Map()
+    continue
+  }
+  if (!at || !/^\|\s*\d/.test(line)) continue
+  const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+  if (cells.length !== 4) throw new Error(`${where}: ${cells.length} ячеек вместо 4`)
+  const [n, title, step, text] = cells
+  const w = said[at].get(Number(n)) ?? { title, say: {}, zero: {} }
+  said[at].set(Number(n), w)
+  if (w.title !== title) throw new Error(`${where}: у встречи № ${n} два названия: «${w.title}» и «${title}»`)
+  const zero = step.match(/^к нулю: (.+)$/)
+  const pole = DATIVE[step.replace(/^к /, '')]
+  if (zero ? !axisByName.has(zero[1]) : !step.startsWith('к ') || !pole) throw new Error(`${where}: шаг «${step}»`)
+  const into = zero ? w.zero : w.say
+  const key = zero ? zero[1] : pole
+  if (into[key]) throw new Error(`${where}: «${step}» у встречи № ${n} второй раз`)
+  into[key] = text
+}
+for (const [name, cards] of Object.entries(decks) as [string, { n: number; title: string; poles: string[]; say?: object; zero?: object }[]][]) {
+  const words = said[name]
+  if (!words) throw new Error(`meetings.md: нет здания «${name}»`)
+  for (const m of cards) {
+    const w = words.get(m.n)
+    const axes = [...new Set(m.poles.map((p) => CHAR_AXES.findIndex((a) => (a as readonly string[]).includes(p))))].map(charAxisName)
+    const lack = [...m.poles.filter((p) => !w?.say[p]).map((p) => `к ${p}`), ...axes.filter((a) => !w?.zero[a]).map((a) => `к нулю: ${a}`)]
+    if (!w || lack.length) throw new Error(`meetings.md, ${name} № ${m.n} «${m.title}»: нет вариантов ${lack.join(', ')}`)
+    if (w.title !== m.title) throw new Error(`meetings.md, ${name} № ${m.n}: «${w.title}», а в колоде «${m.title}»`)
+    const extra = [...Object.keys(w.say).filter((p) => !m.poles.includes(p)), ...Object.keys(w.zero).filter((a) => !axes.includes(a))]
+    if (extra.length) throw new Error(`meetings.md, ${name} № ${m.n} «${m.title}»: лишние варианты ${extra.join(', ')}`)
+    m.say = Object.fromEntries(m.poles.map((p) => [p, w.say[p]]))
+    m.zero = Object.fromEntries(axes.map((a) => [a, w.zero[a]]))
+    words.delete(m.n)
+  }
+  if (words.size) throw new Error(`meetings.md, ${name}: встреч ${[...words.keys()].join(', ')} нет в колоде`)
+  delete said[name]
+}
+if (Object.keys(said).length) throw new Error(`meetings.md: зданий ${Object.keys(said).join(', ')} нет среди колод`)
+
 const out = CityFile.parse({
   buildings: buildings.map((b) => {
     const cards = decks[b.name]
@@ -74,5 +126,6 @@ const extra = Object.keys(decks).filter((d) => !buildings.some((b) => b.name ===
 if (extra.length) throw new Error(`колоды без здания в концепции: ${extra.join(', ')}`)
 writeFileSync('src/data/city.json', compactJson(out) + '\n')
 const withDeck = out.buildings.filter((b) => b.deck)
-console.log(`город: ${out.buildings.length} зданий, с колодой ${withDeck.length}, встреч ${withDeck.reduce((s, b) => s + b.deck!.length, 0)}, с 📇 ${withDeck.reduce((s, b) => s + b.deck!.filter((c) => c.acquaintance).length, 0)}`)
+const variants = withDeck.flatMap((b) => b.deck!).reduce((s, c) => s + Object.keys(c.say ?? {}).length + Object.keys(c.zero ?? {}).length, 0)
+console.log(`город: ${out.buildings.length} зданий, с колодой ${withDeck.length}, встреч ${withDeck.reduce((s, b) => s + b.deck!.length, 0)}, с 📇 ${withDeck.reduce((s, b) => s + b.deck!.filter((c) => c.acquaintance).length, 0)}, вариантов словами ${variants}`)
 for (const b of out.buildings) console.log(`  ${b.ring.padEnd(10)} ${b.name}${b.market ? ` → ${b.market}` : ''}${b.big ? ' ■▲' : ''}${b.deck ? ` [${b.deck.length}]` : ''}`)

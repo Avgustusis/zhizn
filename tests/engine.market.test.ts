@@ -8,6 +8,7 @@ import { businessAtEntry, income, kontora, kontoraMenu, money, pension, rings, w
 import { newCtx } from '../src/engine/cond.ts'
 import { gateOf, playerTurn, priceOf } from '../src/engine/turn.ts'
 import type { Action, Content, Player, Request } from '../src/engine/types.ts'
+import { CHAR_AXES, charAxisName } from '../src/data/schema.ts'
 
 const real = loadContent()
 const act = (id: string): Action => real.actions.find((a) => a.id === id)!
@@ -206,6 +207,29 @@ describe('город', () => {
     expect(p.character.some((v) => v !== 0)).toBe(true)
     const again = drive(run(e.g, p, act('знакомство').effect, newCtx('действие')))
     expect(again.asked.find((q) => q.text.startsWith('Куда'))!.options.find((o) => o.id === 'Завод')?.off).toBeTruthy()
+  })
+
+  it('встреча: варианты — предложениями, шаг характера — припиской; к нулю — с осей, где не ноль; предел виден (5в-6)', () => {
+    const notes: string[] = []
+    for (const [seed, character] of [[21, [-2, 1, -1, 2, -1, 1, -2]], [22, [0, 0, 0, 0, 0, 0, 0]], [23, [2, -2, 2, -2, 2, -2, 2]]] as const) {
+      const { e, p } = lab(seed, { character: [...character] })
+      country(e, p).pos = 'ядро'
+      const { asked } = drive(run(e.g, p, act('знакомство').effect, newCtx('действие')), ['Двор'])
+      const q = asked.find((r) => r.type === 'карта')!
+      expect(q.card).toBe('встреча:Двор')
+      const m = real.buildings.find((b) => b.id === 'Двор')!.deck!.find((x) => q.text === `Двор: «${x.title}». ${x.text} Как поступаешь?`)!
+      const want = [
+        ...m.poles.map((pole) => {
+          const [axis, dir] = [CHAR_AXES.findIndex((a) => (a as readonly string[]).includes(pole)), CHAR_AXES.some((a) => a[0] === pole) ? -1 : 1]
+          return { id: `к:${pole}`, label: m.say![pole], note: `шаг к полюсу «${pole}»${character[axis] === dir * 2 ? ' (характер уже на пределе)' : ''}` }
+        }),
+        ...[...new Set(m.poles.map((pole) => CHAR_AXES.findIndex((a) => (a as readonly string[]).includes(pole))))].filter((axis) => character[axis] !== 0).map((axis) => (
+          { id: `ноль:${axis}`, label: m.zero![charAxisName(axis)], note: `шаг к нулю: отойти от «${CHAR_AXES[axis][character[axis] < 0 ? 0 : 1]}»` })),
+      ]
+      expect(q.options, `зерно ${seed}`).toEqual(want)
+      notes.push(...q.options.map((o) => o.note!))
+    }
+    expect(notes.some((n) => n.includes('на пределе')) && notes.some((n) => n.startsWith('шаг к нулю'))).toBe(true)
   })
 })
 

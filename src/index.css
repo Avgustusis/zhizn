@@ -52,6 +52,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
 .conds .pts { font-family: ui-monospace, 'Courier New', monospace; color: var(--muted); width: 2.2em; }
 .ckind { font-family: ui-monospace, 'Courier New', monospace; font-size: 0.7rem; color: var(--muted); }
 .cparsed { font-family: ui-monospace, 'Courier New', monospace; font-size: 0.75rem; color: #4E6B4A; }
+.csay { margin: 4px 0 0; padding-left: 16px; font-size: 0.85rem; }
+.csay li { margin: 2px 0; }
 
 /* Вкладки и пробная партия */
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; max-width: 1200px; margin: 0 auto; padding: 8px 16px 0; }

@@ -44,6 +44,9 @@ export const CHAR_AXES = [
   ['Аппетит', 'Мера'], ['Вспыльчивость', 'Выдержка'], ['Беспечность', 'Усердие'],
 ] as const
 export const CHAR_POLES = CHAR_AXES.flat()
+/** Имя оси «Самолюбие–Скромность» — ключ варианта «к нулю» во встречах Города. */
+export const charAxisName = (axis: number): string => CHAR_AXES[axis].join('–')
+export const CHAR_AXIS_NAMES = CHAR_AXES.map((_, i) => charAxisName(i)) as [string, ...string[]]
 
 export const CULTURES = ['Карвенцы', 'Олейцы', 'Сарды', 'Веллийцы', 'Тамирцы', 'Хаддры', 'Эшвины'] as const
 export const RACES = ['Лирены', 'Тальвы', 'Сэйны', 'Ванэи', 'Кессы', 'Ориды', 'Аэлы'] as const
@@ -780,6 +783,10 @@ export const Meeting = z.strictObject({
   text: z.string(),
   poles: z.tuple([CharPole, CharPole]),
   acquaintance: z.literal(true).optional(),
+  /** Варианты ответа словами (Август, 04.12; src/data/meetings.md): на каждый полюс встречи… */
+  say: z.partialRecord(CharPole, z.string().min(1)).optional(),
+  /** …и на шаг к нулю по каждой её оси («Беспечность–Усердие»). */
+  zero: z.partialRecord(z.enum(CHAR_AXIS_NAMES), z.string().min(1)).optional(),
 })
 export const Building = z.strictObject({
   id: z.string().min(1),

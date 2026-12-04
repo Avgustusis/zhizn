@@ -1,4 +1,5 @@
 /** Журнал движка обычными словами. */
+import { CHAR_AXES, charAxisName } from '../data/schema.ts'
 import type { GameState, LogEvent } from '../engine/types.ts'
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : String(n).replace('-', '−'))
@@ -35,7 +36,8 @@ export function describe(ev: LogEvent, s: GameState): { text: string; kind: 'hea
     case 'текст': return { text: ev.text, kind: 'plain' }
     case 'отрезок': return { text: `${who} входит в отрезок: ${ev.seg}`, kind: 'loud' }
     case 'класс': return { text: `класс: ${ev.from} → ${ev.to}`, kind: 'loud' }
-    case 'характер': return { text: `характер: шаг к полюсу «${ev.pole}» (ось ${signed(ev.value)})`, kind: 'plain' }
+    // Ось стала 0 — значит, шаг к нулю (вариант встречи «к нулю»), а не к полюсу.
+    case 'характер': return { text: ev.value === 0 ? `характер: шаг к нулю по оси «${charAxisName(CHAR_AXES.findIndex((a) => (a as readonly string[]).includes(ev.pole)))}»` : `характер: шаг к полюсу «${ev.pole}» (ось ${signed(ev.value)})`, kind: 'plain' }
     case 'институт': return { text: ev.how === 'вход' ? `${INST[ev.kind]}: вход${ev.turns ? `, срок ${ev.turns}` : ''}` : `${INST[ev.kind]}: выход`, kind: 'loud' }
     case 'смысл': return { text: `смысл жизни: ${ev.id} (${ev.from})`, kind: 'loud' }
     case 'счастье': return { text: `счастье ${ev.from} → ${ev.to}`, kind: 'loud' }

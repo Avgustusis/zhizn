@@ -150,7 +150,14 @@ function MeetingsView({ b }: { b: Building }) {
             {b.deck.map((c) => (
               <tr key={c.n}>
                 <td className="pts">{c.n}</td>
-                <td><b>{c.title}</b>{c.acquaintance ? ' 📇' : ''} — {c.text}<br /><span className="cparsed">шаг к: {c.poles.join(' или ')}</span></td>
+                <td>
+                  <b>{c.title}</b>{c.acquaintance ? ' 📇' : ''} — {c.text}<br /><span className="cparsed">шаг к: {c.poles.join(' или ')}</span>
+                  {/* Варианты ответа словами (5в-6): src/data/meetings.md. */}
+                  <ul className="csay">
+                    {Object.entries(c.say ?? {}).map(([k, t]) => <li key={k}><span className="cparsed">к полюсу «{k}»</span> {t}</li>)}
+                    {Object.entries(c.zero ?? {}).map(([k, t]) => <li key={k}><span className="cparsed">к нулю, {k}</span> {t}</li>)}
+                  </ul>
+                </td>
               </tr>
             ))}
           </tbody>

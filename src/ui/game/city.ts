@@ -82,6 +82,14 @@ export const buildingArt = (id: string): string | undefined => placeArt(ART_PLAC
 
 export const YOUTH = 'Рынок молодости'
 
+/** Встреча в Городе (метка вопроса «встреча:Здание», 5в-6): здание и встреча из колоды — по началу текста вопроса. */
+export function meetingOf(req: Request) {
+  if (!req.card?.startsWith('встреча:')) return undefined
+  const b = content.buildings.find((x) => x.id === req.card!.slice('встреча:'.length))
+  const m = b?.deck?.find((x) => req.text.startsWith(`${b.name}: «${x.title}». `))
+  return b && m ? { b, m } : undefined
+}
+
 // ── Лавки из вопроса рынка ──────────────────────────────────────────────
 
 /** Знакомство в здании: можно ли, почему нет, проверка характера у двери. */
