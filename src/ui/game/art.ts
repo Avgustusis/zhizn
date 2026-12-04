@@ -31,6 +31,29 @@ export const PLACE_ART: Record<string, string> = {
 }
 export const placeArt = (place: string | undefined): string | undefined => (place && PLACE_ART[place] ? `market/${PLACE_ART[place]}` : undefined)
 
+/** Имя места на экране: в движке — как в правилах настолки, у игрока — как в городе (Август, 04.12). */
+const PLACE_TITLE: Record<string, [string, string?]> = { 'Обряд культуры': ['Дом культуры', 'ритуал твоей культуры'] }
+export const placeTitle = (place: string): string => PLACE_TITLE[place]?.[0] ?? place
+export const placeNote = (place: string): string | undefined => PLACE_TITLE[place]?.[1]
+
+/**
+ * Печать — не длиннее двух строк (Август, 03.12): слова делятся на две строки как можно ровнее.
+ * «Без документов» → «Без» / «документов»; одно слово — одна строка.
+ */
+export function stampLines(text: string): string[] {
+  const w = text.trim().split(/\s+/)
+  if (w.length < 2) return [text.trim()]
+  let best = [text]
+  let worst = Infinity
+  for (let i = 1; i < w.length; i++) {
+    const a = w.slice(0, i).join(' ')
+    const b = w.slice(i).join(' ')
+    const m = Math.max(a.length, b.length)
+    if (m < worst) { worst = m; best = [a, b] }
+  }
+  return best
+}
+
 /** Рынок молодости: Y01–Y12 по порядку макета соавтора YouthMarket. */
 const YOUTH_ART: Record<string, string> = {
   'армия': 'Y01', 'искусство': 'Y02', 'побег': 'Y03', 'банда': 'Y04', 'протест': 'Y05', 'брак': 'Y06', 'стартап': 'Y07', 'заработки': 'Y08',

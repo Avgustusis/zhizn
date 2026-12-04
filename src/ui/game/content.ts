@@ -1,6 +1,6 @@
 /** Содержание игры для экрана партии (этап 5б): один раз на модуль, плюс поиск карты по id. */
 import { loadContent } from '../../data/content.ts'
-import type { Card } from '../../data/schema.ts'
+import { SEGMENTS, type Card } from '../../data/schema.ts'
 
 export const content = loadContent()
 
@@ -26,3 +26,16 @@ export function splitName(name: string): { no?: string; call: string } {
 }
 
 export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
+
+/**
+ * Возраст героя по отрезку и клетке (tables.age, Август 04.12): доля пройденных клеток отрезка в его годах.
+ * Прошедший финал — конец Древности. Год Счёта — 312 + возраст; до рождения — 312.
+ */
+export function ageOf(p: { seg: number; cell: number; finished?: boolean }): number {
+  const span = content.tables.age.span
+  if (p.finished) return span['Древность'][1]
+  const [from, to] = span[SEGMENTS[Math.max(0, Math.min(p.seg, SEGMENTS.length - 1))]]
+  const cells = content.board.segments[p.seg]?.cells.length ?? 30
+  return Math.floor(from + ((to - from) * Math.max(0, p.cell)) / cells)
+}
+export const yearOf = (p?: { seg: number; cell: number; finished?: boolean }): number => content.tables.age.year + (p ? ageOf(p) : 0)

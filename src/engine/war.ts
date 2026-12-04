@@ -240,7 +240,7 @@ export function draftOutlook(g: G, p: Player): string {
   if (side === undefined) return ''
   const t = T(g).draft
   const rank = has(g, p, 'Офицерское звание') ? 'офицером («Офицерское звание»)' : `рядовым${has(g, p, 'Присяга') ? ' («Присяга» без звания)' : ''}`
-  if (served(p, w)) return 'призыв: на этой войне ты уже был'
+  if (served(p, w)) return 'призыв: на этой войне служба уже была'
   if (!t.segs.includes(segNameOf(p))) return 'призыв: не призывной возраст'
   if (p.inst) return ''
   if (!p.citizenship.includes(p.country)) return 'призыв: без гражданства не призывают'

@@ -4,7 +4,8 @@ import { loadContent } from '../src/data/content.ts'
 import { Engine } from '../src/engine/engine.ts'
 import { aiAnswer } from '../src/engine/ai/index.ts'
 import type { LogEvent, Request } from '../src/engine/types.ts'
-import { itemLook, placeArt, raceArt, RACE_ART, youthArt } from '../src/ui/game/art.ts'
+import { itemLook, placeArt, placeTitle, raceArt, RACE_ART, stampLines, youthArt } from '../src/ui/game/art.ts'
+import { ageOf, yearOf } from '../src/ui/game/content.ts'
 import { askNow, notices, parsePart, view, type Act } from '../src/ui/game/beats.ts'
 
 const content = loadContent()
@@ -80,6 +81,13 @@ describe('Экран партии (5б): что показать сейчас', 
     expect(askNow(view({ ...base, seen: 0 }), req('карта', 'возраст.детство.10'))).toBeNull()
   })
 
+  it('выбор внутри действия рынка (метка — id действия, а не карты) — бланком, а не пустым листом карты', () => {
+    const req: Request = { n: 1, player: 0, type: 'карта', text: 'Что выбираешь?', options: [{ id: '0', label: '+2 возм.' }, { id: '1', label: '+2 псих.' }], card: 'семья' }
+    const known = (id: string) => id.includes('.')
+    expect(askNow({}, req, known)).toBe('form')
+    expect(askNow({}, { ...req, card: 'мир.03' }, known)).toBe('card')
+  })
+
   it('окно рынка — одно действие: до следующего ответа на рынке', () => {
     const l: LogEvent[] = [
       { t: 'ход', p: 0, round: 1 }, { t: 'число', p: 0, param: 'возм', from: 0, to: 1, delta: 1 }, { t: 'проверка', p: 0, stat: 'Сила', dice: [1, 1, 1], kept: 3, value: 0, mod: 0, trump: 0, dc: 12, ok: false, adv: 0 },
@@ -94,6 +102,35 @@ describe('Экран партии (5б): что показать сейчас', 
     expect(parsePart('Коллективизм #община +2')).toEqual(['Коллективизм #община', 2])
     expect(parsePart('раса не в моде −1')).toEqual(['раса не в моде', -1])
     expect(parsePart('класс доминирует: преимущество')).toEqual(['класс доминирует: преимущество', null])
+  })
+})
+
+describe('Экран партии (5в): Счёт, печати, места', () => {
+  it('год Счёта идёт с жизнью: 312 + возраст по отрезку и клетке; конец Древности — 432', () => {
+    expect(yearOf()).toBe(312)
+    expect(yearOf({ seg: 0, cell: 0 })).toBe(312)
+    expect(ageOf({ seg: 0, cell: 15 })).toBe(5)
+    expect(ageOf({ seg: 1, cell: 0 })).toBe(10)
+    expect(ageOf({ seg: 2, cell: 16 })).toBe(27)
+    expect(ageOf({ seg: 5, cell: 29 })).toBeLessThan(120)
+    expect(yearOf({ seg: 5, cell: 29, finished: true })).toBe(432)
+    // Возраст не убывает по ходу жизни.
+    let last = -1
+    for (let seg = 0; seg < 6; seg++) for (let cell = 0; cell < content.board.segments[seg].cells.length; cell++) {
+      const a = ageOf({ seg, cell }); expect(a).toBeGreaterThanOrEqual(last); last = a
+    }
+  })
+
+  it('печать — не длиннее двух строк, строки как можно ровнее', () => {
+    expect(stampLines('Долг')).toEqual(['Долг'])
+    expect(stampLines('Без документов')).toEqual(['Без', 'документов'])
+    expect(stampLines('Офицерское звание')).toEqual(['Офицерское', 'звание'])
+    expect(stampLines('Один два три четыре')).toEqual(['Один два', 'три четыре'])
+  })
+
+  it('«Обряд культуры» на экране — «Дом культуры»', () => {
+    expect(placeTitle('Обряд культуры')).toBe('Дом культуры')
+    expect(placeTitle('Банк')).toBe('Банк')
   })
 })
 

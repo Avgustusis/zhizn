@@ -20,7 +20,7 @@ import { Engine } from '../../engine/engine.ts'
 import type { GameConfig, GameState, Request, SaveFile } from '../../engine/types.ts'
 import { capital, glyphText } from '../text.ts'
 import { askNow, deckOfId, view, type Act, type CardEv } from './beats.ts'
-import { cardById, content } from './content.ts'
+import { cardById, content, yearOf } from './content.ts'
 import { Clock, Dossier, Metrika, MoveStrip, Radio } from './Desk.tsx'
 import { AskForm, CardSheet, DebugMenu, GameOver, NoticeSlip, RollPanel } from './Sheets.tsx'
 import { Setup } from './Setup.tsx'
@@ -168,7 +168,8 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   }
 
   const v = view({ log: s.log, seen, human: (seat) => human(e, seat), acks, acts, items: content.items })
-  const mode = askNow(v, req)
+  // Вопрос с меткой карты, которой нет в колодах (выбор внутри действия рынка — «Семья», «Путешествие»; свойство предмета), — бланком.
+  const mode = askNow(v, req, (id) => !!cardById(id))
   const ack = (i: number) => setAcks((a) => new Set(a).add(i))
   // Бросок, который случился раньше карты или окна, идёт первым и один; внутри их такта — поверх листа.
   const rollFirst = v.roll && v.roll.at < Math.min(v.notice?.at ?? Infinity, v.card?.at ?? Infinity)
@@ -184,7 +185,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     <div className="g-root">
       <div className="g-screen">
         <div className="mk-screen">
-          <Clock s={s} mine={me?.country} />
+          <Clock s={s} mine={me?.country} year={me ? yearOf(me) : undefined} />
           {me && <Dossier key={me.seat} e={e} p={me} own={own} />}
           <footer className="mk-bottom">
             {me && <MoveStrip s={s} p={me} />}

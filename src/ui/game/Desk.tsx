@@ -12,16 +12,16 @@ import type { GameState, Held, LogEvent, Player } from '../../engine/types.ts'
 import { describe } from '../log.ts'
 import { Rich } from '../Rich.tsx'
 import { glyphText } from '../text.ts'
-import { artUrl, countryColor, countryShort, itemLook, RADIO_MUSIC, raceArt, type DocKind } from './art.ts'
+import { artUrl, countryColor, countryShort, itemLook, RADIO_MUSIC, raceArt, stampLines, type DocKind } from './art.ts'
 import { lastMove } from './beats.ts'
-import { content, signed, splitName } from './content.ts'
+import { content, signed, splitName, yearOf } from './content.ts'
 import { DieChip } from './Sheets.tsx'
 
 const caps = content.tables.caps
 const hasP = (ev: LogEvent): ev is Extract<LogEvent, { p: number }> => 'p' in ev && typeof ev.p === 'number'
 
 /** Мировые часы: год Счёта, круг, мировой ход, стабильность стран (своя подчёркнута), война. */
-export function Clock({ s, mine }: { s: GameState; mine?: number }) {
+export function Clock({ s, mine, year }: { s: GameState; mine?: number; year?: number }) {
   const w = content.tables.world
   const rounds = s.config.rounds ?? w.worldTurns[s.config.span] * w.roundsPerWorldTurn
   const turns = Math.max(1, Math.round(rounds / w.roundsPerWorldTurn))
@@ -29,7 +29,7 @@ export function Clock({ s, mine }: { s: GameState; mine?: number }) {
   const names = (ids: number[]) => ids.map((id) => s.world.countries[id]?.name).join(', ')
   return (
     <header className="mk-clock">
-      <div className="mk-clock-time"><span>Сч. 312</span><span>Круг {Math.min(s.round + 1, rounds)} / {rounds}</span><span>МХ {s.worldTurns} / {turns}</span></div>
+      <div className="mk-clock-time"><span title="Год Счёта: 312 + возраст героя">Сч. {year ?? content.tables.age.year}</span><span>Круг {Math.min(s.round + 1, rounds)} / {rounds}</span><span>МХ {s.worldTurns} / {turns}</span></div>
       <div className="mk-clock-track" style={{ gridTemplateColumns: `repeat(${turns}, 1fr)` }}>{Array.from({ length: turns }, (_, i) => <i key={i} className={i < s.worldTurns ? 'past' : i === s.worldTurns ? 'now' : ''} />)}</div>
       <div className="mk-stab">
         {s.world.countries.map((c) => (
@@ -59,10 +59,11 @@ export function Radio({ s, p }: { s: GameState; p: Player }) {
   )
 }
 
-function Dial({ label, value, min, max, warn }: { label: string; value: number; min: number; max: number; warn?: boolean }) {
+/** Круг параметра: мало — красный, много — синий (штемпельная синяя — антипод красной, Август 04.12), иначе чёрный. */
+function Dial({ label, value, min, max, warn, good }: { label: string; value: number; min: number; max: number; warn?: boolean; good?: boolean }) {
   const share = Math.max(0, Math.min(1, (value - min) / (max - min)))
   return (
-    <div className={'mk-dial' + (warn ? ' warn' : '')}>
+    <div className={'mk-dial' + (warn ? ' warn' : good ? ' good' : '')}>
       <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" className="track" /><circle cx="20" cy="20" r="16" className="fill" strokeDasharray={`${share * 100.5} 100.5`} transform="rotate(-90 20 20)" /></svg>
       <b>{label === 'Счастье' ? value : signed(value)}</b>
       <small>{label}</small>
@@ -70,13 +71,42 @@ function Dial({ label, value, min, max, warn }: { label: string; value: number; 
   )
 }
 
-/** Шкала семьи −3…+3: квадратики, как на планшете. */
-function Scale({ label, value }: { label: string; value: number }) {
+/** Шкала семьи −3…+3: квадратики, как на планшете; −3 — красным, +3 — синим, у нуля меняется только рамка. */
+export function Scale({ label, value }: { label: string; value: number }) {
+  const tone = value <= -3 ? ' lo' : value >= 3 ? ' hi' : ''
   return (
-    <span className="g-scale" title={`${label} ${signed(value)}`}>
+    <span className={'g-scale' + tone} title={`${label} ${signed(value)}`}>
       <small>{label}</small>
       <span>{[-3, -2, -1, 0, 1, 2, 3].map((v) => <i key={v} className={(v === 0 ? 'zero ' : '') + (value !== 0 && Math.sign(v) === Math.sign(value) && Math.abs(v) <= Math.abs(value) ? 'on' : '')} />)}</span>
       <b>{signed(value)}</b>
+    </span>
+  )
+}
+
+/** Характеристики полными словами: 4 и меньше — красным, 5–8 — чёрным, 9 и больше — синим (Август, 04.12). */
+export function Stats({ p }: { p: Player }) {
+  return (
+    <div className="mk-stats g-stats">
+      {STATS.map((st) => {
+        const v = p.stats[st]
+        return (
+          <span key={st} className={p.predisp === st ? 'g-pre' : ''} title={p.predisp === st ? `${st}: предрасположенность` : st}>
+            <small>{st}</small><b className={v <= 4 ? 'lo' : v >= 9 ? 'hi' : ''}>{v}</b>
+            {p.predisp === st && <i className="g-pre-mark" aria-label="предрасположенность">*</i>}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Печать в две строки (стигма, статус): квадратнее, чем длинная лента. */
+export function Stamp({ text, kind, big }: { text: string; kind: 'stigma' | 'status'; big?: boolean }) {
+  const lines = stampLines(text)
+  const len = Math.max(...lines.map((l) => l.length))
+  return (
+    <span className={(kind === 'stigma' ? 'mk-stigma' : 'mk-status') + ' g-stamp' + (big ? ' big' : '') + (lines.length > 1 ? ' two' : '')} style={{ ['--len' as string]: len }}>
+      {lines.map((l, i) => <span key={i}>{l}</span>)}
     </span>
   )
 }
@@ -142,12 +172,12 @@ function Front({ e, p }: { e: Engine; p: Player }) {
       </div>
       {(inst || !p.alive) && <p className="g-status-line">{!p.alive ? `Умер: ${p.death?.cause}, ${p.death?.seg}` : `Сейчас: ${inst}`}</p>}
       <div className="mk-dials">
-        <Dial label="Физ." value={p.phys} min={caps.death} max={caps.health} warn={p.phys <= -5} />
-        <Dial label="Псих." value={p.psy} min={caps.death} max={caps.health} warn={p.psy <= -5} />
-        <Dial label="Возм." value={p.vozm} min={caps.bondage} max={vozmMax} warn={p.vozm < 0} />
+        <Dial label="Физ." value={p.phys} min={caps.death} max={caps.health} warn={p.phys <= -5} good={p.phys >= caps.health / 2} />
+        <Dial label="Псих." value={p.psy} min={caps.death} max={caps.health} warn={p.psy <= -5} good={p.psy >= caps.health / 2} />
+        <Dial label="Возм." value={p.vozm} min={caps.bondage} max={vozmMax} warn={p.vozm < 0} good={p.vozm >= vozmMax / 2} />
         <Dial label="Счастье" value={p.happiness} min={0} max={10} />
       </div>
-      <div className="mk-stats">{STATS.map((st) => <span key={st} className={p.predisp === st ? 'g-pre' : ''} title={p.predisp === st ? 'предрасположенность' : undefined}><small>{st.slice(0, 5)}{p.predisp === st ? '*' : ''}</small><b>{p.stats[st]}</b></span>)}</div>
+      <Stats p={p} />
       <div className="g-family">
         <Scale label="Сплочённость" value={p.coh} /><Scale label="Финансы" value={p.fin} /><Scale label="Положение" value={p.pos} />
       </div>
@@ -156,8 +186,8 @@ function Front({ e, p }: { e: Engine; p: Player }) {
       <p className="g-line"><small>Стаж</small>{p.stazh}</p>
       {(statuses.length > 0 || stigmas.length > 0) && (
         <div className="mk-marks">
-          {statuses.map((h) => <span key={h.uid} className="mk-status">{h.name}</span>)}
-          {stigmas.map((h) => <span key={h.uid} className="mk-stigma">{h.name}</span>)}
+          {statuses.map((h) => <Stamp key={h.uid} text={h.name} kind="status" />)}
+          {stigmas.map((h) => <Stamp key={h.uid} text={h.name} kind="stigma" />)}
         </div>
       )}
       <Journal s={s} p={p} />
@@ -194,11 +224,11 @@ const KIND_ORDER: [string, (it: Item | undefined) => boolean][] = [
 ]
 
 /** Строки носителя сведений («Верхи», «Дно»): факс, записка у телефона, морзянка, шифр, визитка. */
-function docLines(item: Item | undefined, kind: DocKind, name: string): string[] {
+function docLines(item: Item | undefined, kind: DocKind, name: string, year: number): string[] {
   const flavor = item?.src['На карте'] ?? ''
   const effect = Object.entries(item?.src ?? {}).filter(([k]) => k !== 'На карте').map(([, v]) => v)[0] ?? ''
   switch (kind) {
-    case 'fax': return ['Факс · Сч. 312 · 03:14', name.toUpperCase(), effect]
+    case 'fax': return [`Факс · Сч. ${year} · 03:14`, name.toUpperCase(), effect]
     case 'phone': return [flavor || name, effect]
     case 'morse': return ['·−· −−− ··· ·· ·−', `Расшифровка: ${flavor || name}`]
     case 'cipher': return ['41 07 93 22 58 · 16 80 35 74 09', `Ключ: «${name}»`, effect]
@@ -214,22 +244,22 @@ function Items({ p }: { p: Player }) {
       {groups.map((g) => (
         <section key={g.title}>
           <h3 className="g-items-h">{g.title}</h3>
-          <div className="mk-items">{g.list.map((h) => <ItemTile key={h.uid} h={h} />)}</div>
+          <div className="mk-items">{g.list.map((h) => <ItemTile key={h.uid} h={h} year={yearOf(p)} />)}</div>
         </section>
       ))}
     </div>
   )
 }
 
-export function ItemTile({ h }: { h: Held }) {
+export function ItemTile({ h, year = content.tables.age.year }: { h: Held; year?: number }) {
   const item = content.items.find((x) => x.name === h.name)
   const look = itemLook(content.items, h.name, { spouse: !!h.spouse, grown: !!h.grown })
   const caption = `${h.name}${h.spouse ? ' · Супруг(а)' : ''}${h.grown ? ' · выросло' : ''}`
   const details = Object.entries(item?.src ?? {}).filter(([k]) => k !== 'На карте')
   let body: ReactNode
   if ('img' in look) body = <figure><img src={artUrl(look.img)} alt={h.name} /><figcaption>{caption}</figcaption></figure>
-  else if ('doc' in look) body = <figure className={`mk-doc mk-doc-${look.doc}`}><div className="mk-doc-body">{docLines(item, look.doc, h.name).map((l, i) => <p key={i}>{glyphText(l)}</p>)}</div><figcaption>{caption}</figcaption></figure>
-  else if ('stamp' in look) body = <div className="mk-stigma-box"><span className="mk-stigma big">{h.name}</span></div>
+  else if ('doc' in look) body = <figure className={`mk-doc mk-doc-${look.doc}`}><div className="mk-doc-body">{docLines(item, look.doc, h.name, year).map((l, i) => <p key={i}>{glyphText(l)}</p>)}</div><figcaption>{caption}</figcaption></figure>
+  else if ('stamp' in look) body = <div className="mk-stigma-box"><Stamp text={h.name} kind="stigma" big /></div>
   else body = <div className="g-item-plain">{caption}</div>
   return (
     <div className="mk-item">
@@ -303,7 +333,7 @@ export function Metrika({ e, p, onAccept }: { e: Engine; p: Player; onAccept: ()
         <div className="g-family">
           <Scale label="Сплочённость" value={p.coh} /><Scale label="Финансы" value={p.fin} /><Scale label="Положение" value={p.pos} />
         </div>
-        <div className="mk-stats">{STATS.map((st) => <span key={st} className={p.predisp === st ? 'g-pre' : ''}><small>{st.slice(0, 5)}{p.predisp === st ? '*' : ''}</small><b>{p.stats[st]}</b></span>)}</div>
+        <Stats p={p} />
         <p className="g-line"><small>Предрасп.</small>{p.predisp}</p>
         <p className="g-line"><small>При рождении</small>{p.items.map((h) => h.name).join(', ') || 'ничего'}</p>
         <p className="g-line"><small>Смысл</small>{m ? `«${m.title}»` : search ? `поиск: ${search.kept + search.mod} из ${search.dc} — не найден` : 'не найден'}</p>

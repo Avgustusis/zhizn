@@ -9,7 +9,7 @@ import { SrcLayout } from '../Card.tsx'
 import { describe } from '../log.ts'
 import { Rich } from '../Rich.tsx'
 import { capital, compactLines, glyphText, noteBeyondLabel, optionWords, traceChannel } from '../text.ts'
-import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, youthArt } from './art.ts'
+import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, placeNote, placeTitle, youthArt } from './art.ts'
 import { lastMove, parsePart, type CardEv, type CheckEv, type Notice } from './beats.ts'
 import { actionById, cardById, content, signed, splitName } from './content.ts'
 
@@ -115,7 +115,7 @@ function OptionRow({ o, words, picked, onPick, market, place }: { o: Option; wor
   return (
     <button className={'mk-option g-opt' + (picked ? ' picked' : '')} onClick={onPick}>
       <span className="mk-box">{picked ? '✕' : ''}</span>
-      {art && <img className="g-opt-art" src={artUrl(art)} alt="" />}
+      {art && <img className="g-opt-art g-opt-art-sq" src={artUrl(art)} alt="" />}
       <span className="mk-option-text">{words ? <SrcLayout src={words} /> : capital(glyphText(label))}{extra && !lines.length ? <span className="g-muted"> {extra}</span> : null}</span>
       {o.note && <span className="opt-note g-opt-note">{o.note.split(' ‖ ').map((x, i) => <span key={i}>{i ? <br /> : null}<Rich text={capital(x)} /></span>)}</span>}
       {c && <span className="mk-chance">🎲 {c.stat} {c.dc}{c.tags.length ? ` · ${c.tags.join(' ')}` : ''} · У тебя {c.value}{c.mod ? `, поправки ${signed(c.mod)}` : ''}{c.adv > 0 ? ', преимущество' : c.adv < 0 ? ', помеха' : ''} · <b>Шанс {Math.round(c.chance * 100)}%</b>{c.parts.length ? <span className="g-muted"> ({c.parts.join('; ')})</span> : null}</span>}
@@ -221,7 +221,7 @@ function MarketOptions({ req, onAnswer }: { req: Request; onAnswer: (id: string)
         const art = placeArt(place)
         return (
           <section key={place} className="g-place">
-            <h3 className="g-place-h">{art && <img src={artUrl(art)} alt="" />}<span>{place}</span></h3>
+            <h3 className="g-place-h">{art && <img src={artUrl(art)} alt="" />}<span>{placeTitle(place)}{placeNote(place) && <small> ({placeNote(place)})</small>}</span></h3>
             <div className="mk-options">
               {open.map((o) => <OptionRow key={o.id} o={o} picked={picked === o.id} onPick={() => pick(o.id)} market place={place} />)}
               {off.filter((o) => SHOWN_OFF.test(o.off!)).map((o) => <div key={o.id} className="mk-option g-opt off"><span className="mk-box" /><span className="mk-option-text">{capital(glyphText(o.label.startsWith(`${place}: `) ? o.label.slice(place.length + 2) : o.label))}</span><span className="g-muted g-opt-note">— {o.off}</span></div>)}
@@ -243,10 +243,14 @@ function MarketOptions({ req, onAnswer }: { req: Request; onAnswer: (id: string)
 export function AskForm({ s, req, onAnswer, children }: { s: GameState; req: Request; onAnswer: (id: string) => void; children?: ReactNode }) {
   const who = splitName(s.players[req.player]?.name ?? s.config.seats[req.player]?.name ?? '')
   const country = req.type === 'эмиграция'
+  // Выбор внутри действия рынка («Семья: +2 возм. или +2 псих.») — с именем места и действия.
+  const action = req.card && req.type === 'карта' ? actionById(req.card) : undefined
+  const kind = action ? `Рынок · ${placeTitle(action.place ?? '')}` : TYPE_LABEL[req.type] ?? 'Вопрос'
   return (
     <div className="g-overlay g-overlay-form">
       <article className="g-form g-ask" key={req.n}>
-        <p className="mk-form">{TYPE_LABEL[req.type] ?? 'Вопрос'} · «{who.call}»</p>
+        <p className="mk-form">{kind} · «{who.call}»</p>
+        {action && <p className="g-ask-what">{capital(glyphText(action.label))}</p>}
         <p className="g-ask-q"><Rich text={capital(req.text)} /></p>
         {children}
         {req.type === 'действие' ? <MarketOptions req={req} onAnswer={onAnswer} /> : (
@@ -276,7 +280,7 @@ export function NoticeSlip({ s, notice, onClose }: { s: GameState; notice: Notic
   const item = notice.item ? content.items.find((x) => x.name === notice.item) : undefined
   return (
     <article className="mk-card g-card g-notice" style={{ ['--deck' as string]: notice.kind === 'фронт' ? DECK_COLORS['фронт'] : notice.kind === 'знакомый' ? '#A0643A' : '#B8862F' }}>
-      <div className="mk-card-band"><span>{notice.kind === 'рынок' ? (action?.place ?? 'Рынок') : notice.kind === 'знакомый' ? 'Знакомые' : 'Фронт'}</span><span>Что вышло</span></div>
+      <div className="mk-card-band"><span>{notice.kind === 'рынок' ? (action?.place ? placeTitle(action.place) : 'Рынок') : notice.kind === 'знакомый' ? 'Знакомые' : 'Фронт'}</span><span>Что вышло</span></div>
       <h2>{capital(glyphText(notice.title))}</h2>
       {art && <img className="g-notice-art" src={artUrl(art)} alt="" />}
       {item && <div className="g-result">{Object.entries(item.src).map(([k, v]) => <p key={k}><b>{k}:</b> <Rich text={v} /></p>)}</div>}

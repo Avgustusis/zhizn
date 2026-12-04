@@ -84,13 +84,14 @@ export function view(input: BeatInput): View {
 }
 
 /** Вопрос, который сейчас можно показать: его нет, пока на столе непрочитанное (карта без этого вопроса, окно, бросок). */
-export function askNow(v: View, req: Request | null): 'card' | 'form' | 'bar' | null {
+export function askNow(v: View, req: Request | null, isCard: (id: string) => boolean = () => true): 'card' | 'form' | 'bar' | null {
   if (!req) return null
   if (v.roll || v.notice) return null
   // Вопрос этой карты (выбор, козырь, характеристика) — на листе карты; любой другой ждёт, пока карту закроют.
   if (v.card) return req.card === v.card.ev.id ? 'card' : null
   // Вопрос по карте, которую вытянул не этот игрок (карты «Мира», «Смуты» — общие): тоже листом карты.
-  if (req.card) return 'card'
+  // Метка «карты» у выбора внутри действия рынка — id действия («семья»): такой вопрос — бланком (Август, 04.12: выбор пропадал).
+  if (req.card && isCard(req.card)) return 'card'
   return req.type === 'ход' ? 'bar' : 'form'
 }
 

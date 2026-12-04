@@ -4,7 +4,7 @@
  * окна «что вышло», меню отладки. Печати — не длиннее двух строк (Август, 03.12).
  */
 .g-root {
-  --paper: #F3EFE6; --paper2: #E9E2D2; --ink: #1E1E24; --muted: #6B655C; --red: #A8322B; --desk: #17161B;
+  --paper: #F3EFE6; --paper2: #E9E2D2; --ink: #1E1E24; --muted: #6B655C; --red: #A8322B; --blue: #2D4A96; --desk: #17161B;
   --serif: 'PT Serif', Georgia, serif; --sans: 'PT Sans', Arial, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
   position: fixed; inset: 0; z-index: 20; display: flex; justify-content: center; background: #0c0c0f;
   font-family: var(--sans); color: var(--ink);
@@ -82,6 +82,30 @@
 .g-line small { color: var(--muted); font: 11px var(--mono); text-transform: uppercase; letter-spacing: .03em; padding-top: 2px; }
 .g-status-line { margin: 8px 0 0; font: 600 13px var(--sans); color: var(--red); }
 .mk-stats span.g-pre { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+
+/* Синяя штемпельная — антипод красной (Август, 04.12): много здоровья, возможностей, высокая характеристика, шкала семьи +3. */
+.mk-dial.good .fill { stroke: var(--blue); }
+.mk-dial.good b { color: var(--blue); }
+.mk-dial.warn b { color: var(--red); }
+.g-scale.lo i.on { background: var(--red); border-color: var(--red); }
+.g-scale.lo i.zero { border-color: var(--red); }
+.g-scale.lo b { color: var(--red); }
+.g-scale.hi i.on { background: var(--blue); border-color: var(--blue); }
+.g-scale.hi i.zero { border-color: var(--blue); }
+.g-scale.hi b { color: var(--blue); }
+/* Характеристики полными словами: имя сверху, число снизу — влезает и «Выносливость» на 320 px. */
+.g-stats span { position: relative; flex-direction: column; align-items: center; justify-content: center; padding: 3px 1px 2px; }
+.g-stats small { font-size: clamp(9px, 2.7vw, 11px); white-space: nowrap; letter-spacing: -.01em; line-height: 1.2; }
+.g-stats b { line-height: 1.15; }
+.g-stats b.lo { color: var(--red); }
+.g-stats b.hi { color: var(--blue); }
+.g-pre-mark { position: absolute; top: 0; right: 3px; font: 700 12px var(--mono); font-style: normal; color: var(--ink); }
+/* Печати — не длиннее двух строк: стигмы и статусы словами в столбик. */
+.mk-marks { align-items: center; }
+.g-stamp { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.12; text-align: center; }
+.g-stamp.two { letter-spacing: .08em; padding: 2px 7px; }
+.mk-stigma-box { container-type: inline-size; overflow: hidden; }
+.mk-stigma.big.g-stamp { font-size: min(22px, calc((84cqw - 30px) / (var(--len) * .74))); letter-spacing: .1em; }
 .mk-stamp-open.g-ink { color: var(--ink); border-color: var(--ink); }
 
 /* ── Журнал и предметы ──────────────────────────────────────────────── */
@@ -147,6 +171,8 @@
 .g-opt.off { opacity: .55; cursor: default; }
 .g-opt-note { display: block; font-size: 12px; margin-top: 3px; color: var(--muted); }
 .g-opt-art { float: right; width: 74px; height: 50px; object-fit: cover; margin: 0 0 4px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+/* Картинки Рынка молодости квадратные: в полосе 74×50 срезались головы (Август, 04.12). */
+.g-opt-art-sq { width: 60px; height: 60px; }
 .g-what { margin-top: 4px; font-size: 13px; }
 .g-what summary { cursor: pointer; font: 11px var(--mono); text-transform: uppercase; color: var(--muted); }
 .g-what-open { display: block; margin-top: 4px; font-size: 13px; color: #3b362e; }
@@ -159,6 +185,8 @@
 .g-place { margin-top: 10px; }
 .g-place-h { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font: 700 16px var(--serif); }
 .g-place-h img { width: 64px; height: 42px; object-fit: cover; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.g-place-h small { font: 400 12px var(--sans); color: var(--muted); }
+.g-ask-what { font: 700 15px var(--serif); margin: 2px 0 0; }
 .g-end { width: 100%; margin-top: 14px; }
 .g-country-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
 .g-country-chips span { color: #fff; font: 600 11px var(--mono); padding: 2px 6px; border-radius: 2px; text-shadow: 0 0 2px #000; }
