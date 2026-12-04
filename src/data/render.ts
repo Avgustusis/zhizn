@@ -78,6 +78,7 @@ export function renderCond(c: Cond): string {
   if ('bizAtLeast' in c) return `своё дело ${c.bizAtLeast} или крупнее`
   if ('tactic' in c) return `тактика на фронте: ${c.tactic}`
   if ('rule' in c) return `действует правило «${c.rule}»`
+  if ('stock' in c) return `«${c.stock}» есть на складе`
   if ('citizen' in c) return c.citizen ? 'гражданин страны' : 'не гражданин страны'
   if ('working' in c) return c.working ? 'работает или учится' : 'не работает и не учится'
   if ('span' in c) return c.span === 'lineage' ? 'только «Родословная» и «Сага»' : 'только «Биография» и «Легенда»'

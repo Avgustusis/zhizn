@@ -362,6 +362,8 @@ export interface Option {
   id: string; label: string; note?: string; off?: string; effect?: Node[]
   /** Проверка в этом варианте: что игрок видит до выбора (характеристика, сложность, поправки, шанс). */
   check?: import('./checks.ts').CheckPreview
+  /** Действие рынка: слоты хода и цена в Возможностях (для значков у лавок; в note они тоже есть — словами). */
+  cost?: { slots: Slot[]; price: number }
 }
 
 /** Вопрос к игроку: выбери один вариант. */
@@ -375,6 +377,8 @@ export interface Request {
   text: string
   card?: string
   options: Option[]
+  /** Рынок: сколько осталось за этот ход — действий, работы (■ — раз за ход) и решений рынка молодости (◆). */
+  budget?: { acts: number; work: number; youth: number }
 }
 
 /**

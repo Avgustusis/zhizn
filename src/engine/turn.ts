@@ -381,11 +381,12 @@ function* actions(g: G, p: Player): Flow {
       ...shown.map(({ a, price, gate, off, via }) => ({
         id: via ? `${a.id}@знакомство` : a.id, label: via ? `${a.label} — по знакомству, без риска` : a.label, effect: a.effect, ...(off ? { off } : {}),
         note: [a.slots.join(''), price ? `${price} возм.` : '', gateNote(gate), a.note ?? ''].filter(Boolean).join(' · '),
+        cost: { slots: a.slots, price },
       })),
       // Скупка (каталог «Предметы»: «в свой ход любую вещь можно продать за цену с карты») — бесплатно, без действия.
       ...(sellable(g, p).length ? [{ id: 'скупка', label: 'продать вещь в скупку', note: 'бесплатно, действие не тратится' }] : []),
       { id: 'конец', label: 'закончить ход' },
-    ], { force: true })
+    ], { force: true, budget: { ...left } })
     if (id === 'конец') return
     if (id === 'скупка') { yield* pawn(g, p); continue }
     const { a, gate, via } = shown.find((x) => (x.via ? `${x.a.id}@знакомство` : x.a.id) === id)!

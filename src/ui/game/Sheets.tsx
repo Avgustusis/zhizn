@@ -11,14 +11,17 @@ import { SrcLayout } from '../Card.tsx'
 import { describe } from '../log.ts'
 import { Rich } from '../Rich.tsx'
 import { capital, compactLines, glyphText, noteBeyondLabel, optionWords, traceChannel } from '../text.ts'
-import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, placeNote, placeTitle, youthArt } from './art.ts'
+import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, placeTitle, youthArt } from './art.ts'
+import { useChoice } from './choice.ts'
+import { noteWithoutCost } from './city.ts'
 import { lastMove, parsePart, type CardEv, type CellEv, type CheckEv, type MoveEv, type Notice } from './beats.ts'
 import { actionById, cardById, content, signed, splitName } from './content.ts'
+import { CostChips } from './Slots.tsx'
 
 const SEG_CODE: Record<string, string> = { 'детство': 'Детство', 'юность': 'Юность', 'молодость': 'Молодость', 'зрелость': 'Зрелость', 'старость': 'Старость', 'древность': 'Древность' }
 const KIND: Record<string, string> = { 'Б': 'Бывает', 'П': 'Проверка', 'Р': 'Решение' }
 /** Причины закрытия, которые игроку важно видеть сразу (как в пробной партии). */
-const SHOWN_OFF = /убеждений|Банк не верит|кредитор не даст|нет денег|не в твоём характере|без гражданства/
+export const SHOWN_OFF = /убеждений|Банк не верит|кредитор не даст|нет денег|не в твоём характере|без гражданства/
 
 // ── Кости ────────────────────────────────────────────────────────────────
 
@@ -180,8 +183,8 @@ export function ResultList({ s, events }: { s: GameState; events: LogEvent[] }) 
 
 // ── Варианты ─────────────────────────────────────────────────────────────
 
-/** Графа бланка: галочка отмечает; после печати «Принято» штамп ложится на выбранную графу. */
-function OptionRow({ o, words, picked, stamped, onPick, market, place }: { o: Option; words?: string; picked: boolean; stamped?: boolean; onPick: () => void; market?: boolean; place?: string }) {
+/** Графа бланка: галочка отмечает; после печати «Принято» штамп ложится на выбранную графу. Цена рынка — значками (5в-5). */
+export function OptionRow({ o, words, picked, stamped, onPick, market, place }: { o: Option; words?: string; picked: boolean; stamped?: boolean; onPick: () => void; market?: boolean; place?: string }) {
   const c = o.check
   // На рынке место — в заголовке группы: «Барахолка: «Холодное оружие»» → «Холодное оружие».
   const label = place && o.label.startsWith(`${place}: `) ? o.label.slice(place.length + 2) : o.label
@@ -190,12 +193,14 @@ function OptionRow({ o, words, picked, stamped, onPick, market, place }: { o: Op
   const extra = one ? noteBeyondLabel(glyphText(label), one) : ''
   const lines = one && extra !== one ? [] : parsed
   const art = youthArt(o.id)
+  const note = noteWithoutCost(o.note, o.cost)
   return (
     <button className={'mk-option g-opt' + (picked ? ' picked' : '')} onClick={onPick} aria-pressed={picked}>
       <span className="mk-box">{picked ? '✕' : ''}</span>
       {art && <img className="g-opt-art g-opt-art-sq" src={artUrl(art)} alt="" />}
+      {o.cost && <CostChips cost={o.cost} />}
       <span className="mk-option-text">{words ? <SrcLayout src={words} /> : capital(glyphText(label))}{extra && !lines.length ? <span className="g-muted"> {extra}</span> : null}</span>
-      {o.note && <span className="opt-note g-opt-note">{o.note.split(' ‖ ').map((x, i) => <span key={i}>{i ? <br /> : null}<Rich text={capital(x)} /></span>)}</span>}
+      {note && <span className="opt-note g-opt-note">{note.split(' ‖ ').map((x, i) => <span key={i}>{i ? <br /> : null}<Rich text={capital(x)} /></span>)}</span>}
       {c && <span className="mk-chance">🎲 {c.stat} {c.dc}{c.tags.length ? ` · ${c.tags.join(' ')}` : ''} · У тебя {c.value}{c.mod ? `, поправки ${signed(c.mod)}` : ''}{c.adv > 0 ? ', преимущество' : c.adv < 0 ? ', помеха' : ''} · <b>Шанс {Math.round(c.chance * 100)}%</b>{c.parts.length ? <span className="g-muted"> ({c.parts.join('; ')})</span> : null}</span>}
       {lines.length > 0 && (market
         ? <details className="g-what" onClick={(ev) => ev.stopPropagation()}><summary>Что будет</summary><SrcLayout src={glyphText(compactLines(lines))} /></details>
@@ -221,21 +226,6 @@ function Options({ req, onAnswer, words, market, quick }: { req: Request; onAnsw
       {sel && !done && !quick && <StampButton lines={['Принято']} onPress={confirm} label="Поставить печать: принять отмеченный вариант" />}
     </div>
   )
-}
-
-/** Выбор галочкой и печатью: отметку можно переставить, пока не поставлена печать; ответ — когда печать легла. */
-function useChoice(onAnswer: (id: string) => void, nowDelay = 200) {
-  const [sel, setSel] = useState<string | null>(null)
-  const [done, setDone] = useState(false)
-  const choose = (id: string) => { if (!done) setSel(id) }
-  const confirm = () => {
-    if (!sel || done) return
-    setDone(true)
-    window.setTimeout(() => onAnswer(sel), 560)
-  }
-  // Сразу, без отдельной печати: «Закончить ход» и вопросы сборки «Сказки» (их десятки подряд).
-  const now = (id: string) => { if (done) return; setSel(id); setDone(true); window.setTimeout(() => onAnswer(id), nowDelay) }
-  return { sel, done, choose, confirm, now }
 }
 
 // ── Карта ────────────────────────────────────────────────────────────────
@@ -295,45 +285,6 @@ const TYPE_LABEL: Record<string, string> = {
   'кризис': 'Кризис', 'сборка': 'Сказка', 'характеристика': 'Проверка', 'проверка': 'Проверка', 'отмена': 'Отмена', 'сброс': 'Сброс', 'карта': 'Решение', 'ход': 'Ход',
 }
 
-/** Вопрос рынка: варианты по местам (Больница, Банк, Рынок молодости…) с иллюстрацией места. */
-function MarketOptions({ req, onAnswer }: { req: Request; onAnswer: (id: string) => void }) {
-  const { sel, done, choose, confirm, now } = useChoice(onAnswer)
-  const groups = new Map<string, Option[]>()
-  const tail: Option[] = []
-  for (const o of req.options) {
-    if (o.id === 'конец' || o.id === 'скупка') { tail.push(o); continue }
-    const place = actionById(o.id)?.place ?? 'Прочее'
-    groups.set(place, [...(groups.get(place) ?? []), o])
-  }
-  const end = tail.find((o) => o.id === 'конец')
-  return (
-    <div className="g-market">
-      {[...groups.entries()].map(([place, list]) => {
-        const open = list.filter((o) => !o.off)
-        const off = list.filter((o) => o.off)
-        if (!open.length && !off.some((o) => SHOWN_OFF.test(o.off!))) return null
-        const art = placeArt(place)
-        return (
-          <section key={place} className="g-place">
-            <h3 className="g-place-h">{art && <img src={artUrl(art)} alt="" />}<span>{placeTitle(place)}{placeNote(place) && <small> ({placeNote(place)})</small>}</span></h3>
-            <div className="mk-options">
-              {open.map((o) => <OptionRow key={o.id} o={o} picked={sel === o.id} stamped={done && sel === o.id} onPick={() => choose(o.id)} market place={place} />)}
-              {off.filter((o) => SHOWN_OFF.test(o.off!)).map((o) => <div key={o.id} className="mk-option g-opt off"><span className="mk-box" /><span className="mk-option-text">{capital(glyphText(o.label.startsWith(`${place}: `) ? o.label.slice(place.length + 2) : o.label))}</span><span className="g-muted g-opt-note">— {o.off}</span></div>)}
-            </div>
-          </section>
-        )
-      })}
-      {tail.filter((o) => o.id === 'скупка').map((o) => <div key={o.id} className="mk-options"><OptionRow o={o} picked={sel === o.id} stamped={done && sel === o.id} onPick={() => choose(o.id)} /></div>)}
-      {(() => {
-        const hidden = req.options.filter((o) => o.off && !SHOWN_OFF.test(o.off))
-        return hidden.length > 0 && <details className="g-closed"><summary>Недоступно сейчас ({hidden.length})</summary>{hidden.map((o) => <p key={o.id}>{capital(glyphText(o.label))} <span className="g-muted">— {o.off}</span></p>)}</details>
-      })()}
-      {end && <button className="mk-main g-end" onClick={() => now('конец')}>Закончить ход</button>}
-      {sel && !done && <StampButton lines={['Принято']} onPress={confirm} label="Поставить печать: принять отмеченное" />}
-    </div>
-  )
-}
-
 /** Бланк вопроса движка (рынок, эмиграция, война, класс, предмет, кризис, смысл…). */
 export function AskForm({ s, req, onAnswer, children }: { s: GameState; req: Request; onAnswer: (id: string) => void; children?: ReactNode }) {
   const who = splitName(s.players[req.player]?.name ?? s.config.seats[req.player]?.name ?? '')
@@ -348,12 +299,11 @@ export function AskForm({ s, req, onAnswer, children }: { s: GameState; req: Req
         {action && <p className="g-ask-what">{capital(glyphText(action.label))}</p>}
         <p className="g-ask-q"><Rich text={capital(req.text)} /></p>
         {children}
-        {req.type === 'действие' ? <MarketOptions req={req} onAnswer={onAnswer} /> : (
-          <div className={country ? 'g-countries' : ''}>
-            {country && <CountryChips s={s} req={req} />}
-            <Options req={req} onAnswer={onAnswer} quick={req.type === 'сборка'} />
-          </div>
-        )}
+        {/* Главный вопрос рынка — экран Города (City.tsx); здесь — прочие вопросы, в том числе «Контора: какое дело открыть?». */}
+        <div className={country ? 'g-countries' : ''}>
+          {country && <CountryChips s={s} req={req} />}
+          <Options req={req} onAnswer={onAnswer} quick={req.type === 'сборка'} />
+        </div>
       </article>
     </div>
   )

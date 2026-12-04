@@ -24,6 +24,8 @@ import { cardById, content, yearOf } from './content.ts'
 import { Clock, Dossier, Metrika, MoveStrip } from './Desk.tsx'
 import { Radio } from './Radio.tsx'
 import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollPanel } from './Sheets.tsx'
+import { MarketForm } from './City.tsx'
+import { isMarket, isMeetPick } from './city.ts'
 import { Setup } from './Setup.tsx'
 
 const KEY = 'zhizn.game.v1'
@@ -209,7 +211,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
           {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} />}
           {moveFirst && v.move && <MovePanel key={v.move.at} ev={v.move.ev} cell={v.move.cell} onNext={() => ack(v.move!.at)} />}
           {v.roll && !moveFirst && <RollPanel key={v.roll.at} ev={v.roll.ev} onNext={() => ack(v.roll!.at)} />}
-          {mode === 'form' && req && <AskForm s={s} req={req} onAnswer={answer} />}
+          {mode === 'form' && req && (isMarket(req) || isMeetPick(req) ? <MarketForm s={s} g={e.g} req={req} onAnswer={answer} /> : <AskForm s={s} req={req} onAnswer={answer} />)}
           {e.over && !looking && !v.card && !v.notice && !v.roll && !v.move && <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />}
           {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
           {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
