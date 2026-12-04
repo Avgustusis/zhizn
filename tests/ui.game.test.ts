@@ -6,7 +6,7 @@ import { aiAnswer } from '../src/engine/ai/index.ts'
 import type { LogEvent, Request } from '../src/engine/types.ts'
 import { itemLook, placeArt, placeTitle, raceArt, RACE_ART, stampLines, youthArt } from '../src/ui/game/art.ts'
 import { ageOf, yearOf } from '../src/ui/game/content.ts'
-import { askNow, notices, parsePart, view, type Act } from '../src/ui/game/beats.ts'
+import { askNow, firstBeat, notices, parsePart, view, type Act } from '../src/ui/game/beats.ts'
 
 const content = loadContent()
 const exists = (path: string) => existsSync(`public/art/${path}.webp`)
@@ -72,13 +72,25 @@ describe('Экран партии (5б): что показать сейчас', 
 
   it('вопрос показывается, когда на столе нет непрочитанного; вопрос карты — на её листе; общая карта — тоже листом', () => {
     const req = (type: Request['type'], cardId?: string): Request => ({ n: 1, player: 0, type, text: '?', options: [{ id: 'a', label: 'a' }], ...(cardId ? { card: cardId } : {}) })
-    const v = view({ ...base, seen: 0, acks: new Set([4]) })
+    const v = view({ ...base, seen: 0, acks: new Set([1, 4]) })
     expect(askNow(v, req('карта', 'возраст.детство.10'))).toBe('card')
     expect(askNow(v, req('ход'))).toBeNull()
     expect(askNow({}, req('ход'))).toBe('bar')
     expect(askNow({}, req('действие'))).toBe('form')
     expect(askNow({}, req('карта', 'мир.03'))).toBe('card')
     expect(askNow(view({ ...base, seen: 0 }), req('карта', 'возраст.детство.10'))).toBeNull()
+  })
+
+  it('бросок хода — раньше карты: пока кость не заверена, ни карты, ни вопроса', () => {
+    const v = view({ ...base, seen: 0 })
+    expect(v.move).toMatchObject({ at: 1, ev: { value: 4 }, cell: { n: 5 } })
+    expect(firstBeat(v)).toBe('move')
+    expect(askNow(v, { n: 1, player: 0, type: 'карта', text: '?', options: [{ id: 'a', label: 'a' }], card: 'возраст.детство.10' })).toBeNull()
+    const after = view({ ...base, seen: 0, acks: new Set([1]) })
+    expect(after.move).toBeUndefined()
+    expect(firstBeat(after)).toBe('card')
+    // Чужой бросок хода не показывается.
+    expect(view({ ...base, seen: 6 }).move).toBeUndefined()
   })
 
   it('выбор внутри действия рынка (метка — id действия, а не карты) — бланком, а не пустым листом карты', () => {

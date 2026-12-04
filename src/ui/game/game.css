@@ -202,3 +202,50 @@
 .g-menu button { font: 600 14px var(--sans); text-align: left; padding: 10px 12px; border: 1px solid #b7ad98; background: #fffdf8; border-radius: 3px; cursor: pointer; }
 .g-ranking { padding-left: 20px; font-size: 14px; }
 .g-ranking li { margin-bottom: 4px; }
+
+/* ── Этап 5в-2: печати-кнопки, кости до касания, карта слева направо ─────── */
+/* Печать, которую ставит сам игрок. Красная — «Принято», синяя — «В архив», синяя круглая — «Заверено» (кости). */
+.g-stamp-btn {
+  position: sticky; bottom: 10px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  margin: 14px 4px 2px auto; min-width: 128px; padding: 9px 16px 8px;
+  font: 700 22px/1.05 var(--mono); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--red); border: 4px double var(--red); border-radius: 6px; background: rgba(243,239,230,.94);
+  transform: rotate(-5deg); box-shadow: 0 8px 22px rgba(0,0,0,.28), inset 0 0 0 2px rgba(243,239,230,.9);
+  cursor: pointer; animation: g-stamp-ready .28s ease-out; -webkit-tap-highlight-color: transparent;
+}
+.g-stamp-btn:active { transform: rotate(-5deg) scale(.93); box-shadow: 0 3px 8px rgba(0,0,0,.25); }
+.g-stamp-btn.blue { color: var(--blue); border-color: var(--blue); }
+.g-stamp-btn.round { width: 104px; height: 104px; min-width: 0; padding: 0; border-radius: 50%; font-size: 17px; letter-spacing: .08em; position: static; margin: 4px auto 0; transform: rotate(-9deg); }
+.g-stamp-btn.round:active { transform: rotate(-9deg) scale(.92); }
+@keyframes g-stamp-ready { from { transform: rotate(-5deg) translateY(14px); opacity: 0; } }
+.g-tray-stamp { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: -2px 0 8px; }
+.g-tray-stamp small { font: 11px var(--mono); color: var(--muted); }
+/* Кости: крутятся, пока не заверены; заверенная «падает» на стол. */
+.mk-poly.g-spin { animation: g-spin .34s linear infinite; }
+.mk-poly.g-land { animation: g-land .38s cubic-bezier(.3,1.6,.5,1); }
+@keyframes g-spin { 0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(14deg) translateY(-6px); } 50% { transform: rotate(-4deg) translateY(0); } 75% { transform: rotate(-16deg) translateY(-5px); } 100% { transform: rotate(0) translateY(0); } }
+@keyframes g-land { from { transform: scale(1.35) rotate(25deg); } }
+.g-overlay-move { display: flex; align-items: flex-start; justify-content: center; padding-top: 150px; }
+.g-move-panel { width: 240px; }
+.g-move-to { font: 700 17px/1.3 var(--serif); margin: 4px 0 2px; animation: mk-stamp .3s ease-out; }
+/* Отмеченная галочкой графа — чуть темнее, пока не поставлена печать. */
+.g-opt.picked { background: rgba(30,30,36,.05); }
+/* Карта ложится слева поверх дела и уходит вправо. */
+.g-shade { position: absolute; inset: 0; z-index: 29; background: rgba(10,10,14,.42); animation: g-fade .3s ease-out; }
+.g-shade.out { animation: g-fade-out .36s ease-in .34s forwards; }
+@keyframes g-fade { from { opacity: 0; } }
+@keyframes g-fade-out { to { opacity: 0; } }
+.g-card { animation: g-card-in .46s cubic-bezier(.2,.75,.25,1) both; }
+.g-card.out { animation: g-card-out .38s ease-in .32s forwards; }
+@keyframes g-card-in { from { transform: translateX(-118%) rotate(-7deg); } to { transform: translateX(0) rotate(-.4deg); } }
+@keyframes g-card-out { from { transform: translateX(0) rotate(-.4deg); } to { transform: translateX(122%) rotate(6deg); } }
+.g-archived {
+  position: absolute; z-index: 6; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg);
+  font: 700 30px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--blue);
+  border: 5px double var(--blue); border-radius: 6px; padding: 8px 14px; background: rgba(243,239,230,.55);
+  animation: g-archived .26s ease-out; pointer-events: none;
+}
+@keyframes g-archived { from { transform: translate(-50%, -50%) rotate(-12deg) scale(1.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .g-card, .g-card.out, .g-shade, .g-shade.out, .mk-poly.g-spin, .mk-poly.g-land { animation-duration: .01s !important; animation-delay: 0s !important; }
+}

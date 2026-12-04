@@ -19,10 +19,10 @@ import { aiAnswer } from '../../engine/ai/index.ts'
 import { Engine } from '../../engine/engine.ts'
 import type { GameConfig, GameState, Request, SaveFile } from '../../engine/types.ts'
 import { capital, glyphText } from '../text.ts'
-import { askNow, deckOfId, view, type Act, type CardEv } from './beats.ts'
+import { askNow, deckOfId, firstBeat, view, type Act, type CardEv } from './beats.ts'
 import { cardById, content, yearOf } from './content.ts'
 import { Clock, Dossier, Metrika, MoveStrip, Radio } from './Desk.tsx'
-import { AskForm, CardSheet, DebugMenu, GameOver, NoticeSlip, RollPanel } from './Sheets.tsx'
+import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollPanel } from './Sheets.tsx'
 import { Setup } from './Setup.tsx'
 
 const KEY = 'zhizn.game.v1'
@@ -171,10 +171,12 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   // Вопрос с меткой карты, которой нет в колодах (выбор внутри действия рынка — «Семья», «Путешествие»; свойство предмета), — бланком.
   const mode = askNow(v, req, (id) => !!cardById(id))
   const ack = (i: number) => setAcks((a) => new Set(a).add(i))
-  // Бросок, который случился раньше карты или окна, идёт первым и один; внутри их такта — поверх листа.
-  const rollFirst = v.roll && v.roll.at < Math.min(v.notice?.at ?? Infinity, v.card?.at ?? Infinity)
-  const showNotice = v.notice && !rollFirst
-  const showCard = !showNotice && v.card && !rollFirst
+  // Порядок на столе: бросок хода (кость крутится до печати) → окно или карта → бросок проверки поверх них;
+  // бросок, случившийся раньше карты или окна, идёт первым и один.
+  const first = firstBeat(v)
+  const moveFirst = first === 'move'
+  const showNotice = first === 'notice'
+  const showCard = first === 'card'
   const own = !!me && human(e, me.seat)
   // Вопрос по общей карте («Мир», «Смута»), которую вытянул не этот игрок: лист этой карты, хотя в журнале её нет у него.
   const pendingCard = mode === 'card' && req?.card && !v.card ? cardById(req.card) : undefined
@@ -188,7 +190,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
           <Clock s={s} mine={me?.country} year={me ? yearOf(me) : undefined} />
           {me && <Dossier key={me.seat} e={e} p={me} own={own} />}
           <footer className="mk-bottom">
-            {me && <MoveStrip s={s} p={me} />}
+            {me && !moveFirst && <MoveStrip s={s} p={me} />}
             {me && <Radio s={s} p={me} />}
             <div className="mk-actions">
               {mode === 'bar' && req ? (
@@ -202,11 +204,12 @@ export default function Game({ onExit }: { onExit?: () => void }) {
               <button onClick={() => setMenu(true)} aria-label="меню">☰</button>
             </div>
           </footer>
-          {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} />}
-          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} />}
-          {v.roll && <RollPanel key={v.roll.at} ev={v.roll.ev} onNext={() => ack(v.roll!.at)} />}
+          {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} hideFrom={v.roll && v.roll.at < v.notice.end ? v.roll.at : undefined} />}
+          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} />}
+          {moveFirst && v.move && <MovePanel key={v.move.at} ev={v.move.ev} cell={v.move.cell} onNext={() => ack(v.move!.at)} />}
+          {v.roll && !moveFirst && <RollPanel key={v.roll.at} ev={v.roll.ev} onNext={() => ack(v.roll!.at)} />}
           {mode === 'form' && req && <AskForm s={s} req={req} onAnswer={answer} />}
-          {e.over && !looking && !v.card && !v.notice && !v.roll && <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />}
+          {e.over && !looking && !v.card && !v.notice && !v.roll && !v.move && <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />}
           {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
           {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
         </div>

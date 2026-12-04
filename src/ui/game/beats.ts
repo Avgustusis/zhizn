@@ -13,6 +13,8 @@ import type { LogEvent, Request } from '../../engine/types.ts'
 
 export type CardEv = Extract<LogEvent, { t: 'карта' }>
 export type CheckEv = Extract<LogEvent, { t: 'проверка' }>
+export type MoveEv = Extract<LogEvent, { t: 'бросок' }>
+export type CellEv = Extract<LogEvent, { t: 'клетка' }>
 
 /** Ответ человека на рынке: место в журнале и что выбрал. */
 export interface Act { at: number; label: string; p: number; id: string }
@@ -22,6 +24,8 @@ export interface View {
   card?: { at: number; end: number; ev: CardEv }
   roll?: { at: number; ev: CheckEv }
   notice?: Notice
+  /** Бросок хода человека, ещё не заверенный: идёт раньше карты (Август, 04.12 — карта сразу после броска сбивала). */
+  move?: { at: number; ev: MoveEv; cell?: CellEv }
 }
 
 export interface BeatInput {
@@ -80,13 +84,30 @@ export function view(input: BeatInput): View {
   const limit = notice ? notice.end : card ? card.end : log.length
   const rollAt = log.findIndex((ev, i) => i >= from && i < limit && ev.t === 'проверка' && !ev.auto && human(ev.p) && !acks.has(i))
   const roll = rollAt >= 0 ? { at: rollAt, ev: log[rollAt] as CheckEv } : undefined
-  return { ...(card ? { card } : {}), ...(roll ? { roll } : {}), ...(notice ? { notice } : {}) }
+  const moveAt = log.findIndex((ev, i) => i >= from && ev.t === 'бросок' && ev.why === 'ход' && human(ev.p) && !acks.has(i))
+  let move: View['move']
+  if (moveAt >= 0) {
+    const ev = log[moveAt] as MoveEv
+    const cell = log.slice(moveAt + 1, blockEnd(log, moveAt)).find((x): x is CellEv => x.t === 'клетка' && x.p === ev.p)
+    move = { at: moveAt, ev, ...(cell ? { cell } : {}) }
+  }
+  return { ...(card ? { card } : {}), ...(roll ? { roll } : {}), ...(notice ? { notice } : {}), ...(move ? { move } : {}) }
+}
+
+/** Что идёт первым: бросок хода, бросок проверки вне такта, окно или карта. */
+export function firstBeat(v: View): 'move' | 'roll' | 'notice' | 'card' | null {
+  const at = (x?: { at: number }) => x?.at ?? Number.POSITIVE_INFINITY
+  if (v.move && at(v.move) < Math.min(at(v.notice), at(v.card), at(v.roll))) return 'move'
+  if (v.roll && at(v.roll) < Math.min(at(v.notice), at(v.card))) return 'roll'
+  if (v.notice) return 'notice'
+  if (v.card) return 'card'
+  return v.roll ? 'roll' : null
 }
 
 /** Вопрос, который сейчас можно показать: его нет, пока на столе непрочитанное (карта без этого вопроса, окно, бросок). */
 export function askNow(v: View, req: Request | null, isCard: (id: string) => boolean = () => true): 'card' | 'form' | 'bar' | null {
   if (!req) return null
-  if (v.roll || v.notice) return null
+  if (v.roll || v.notice || v.move) return null
   // Вопрос этой карты (выбор, козырь, характеристика) — на листе карты; любой другой ждёт, пока карту закроют.
   if (v.card) return req.card === v.card.ev.id ? 'card' : null
   // Вопрос по карте, которую вытянул не этот игрок (карты «Мира», «Смуты» — общие): тоже листом карты.
