@@ -56,8 +56,8 @@
 
 ## Как делать: по шагам (Suno)
 
-1. **Create → Custom.** Включи **Instrumental**. В поле **Style of Music** вставь промт целиком, в **Title** — русское название трека. Поле Lyrics оставь пустым. Модель — самая новая в списке.
-2. **Хоры без слов** (в промтах помечены 🎙). В режиме Instrumental Suno часто выкидывает хор. Тогда выключи Instrumental и в Lyrics вставь только гласные и пометки:
+1. **Create → Advanced, модель v6** (не v6-mini). Отдельного переключателя «Instrumental» в новом Suno нет: **инструментал — это пустое поле Lyrics**. В **Styles** вставь промт целиком, в **More Options → Exclude styles** впиши `vocals, singing, voice`, Vocal Gender не трогай, подсказки-кнопки под Styles не нажимай. В **Song Title** — русское название трека, **Save to** — папка станции.
+2. **Хоры без слов** (в промтах помечены 🎙). С пустым Lyrics Suno часто выкидывает хор. Тогда убери `vocals, singing, voice` из Exclude styles и в Lyrics вставь только гласные и пометки:
    ```
    [Intro]
    [Choir: wordless, vowels only]
