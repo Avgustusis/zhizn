@@ -4,7 +4,7 @@
  * бросок с разбором, бланки вопросов, окна «что вышло». Места ИИ ходят сами; их карты — только в журнале.
  * Пробная партия (Trial.tsx) остаётся отладочным экраном.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import '@fontsource/pt-serif/400.css'
 import '@fontsource/pt-serif/700.css'
 import '@fontsource/pt-serif/400-italic.css'
@@ -16,7 +16,7 @@ import '../mock/mockup.css'
 import './game.css'
 import { CULTURE_AXES } from '../../data/schema.ts'
 import { aiAnswer } from '../../engine/ai/index.ts'
-import { Engine } from '../../engine/engine.ts'
+import { Engine, modeName } from '../../engine/engine.ts'
 import type { GameConfig, GameState, Request, SaveFile } from '../../engine/types.ts'
 import { capital, glyphText } from '../text.ts'
 import { askNow, deckOfId, firstBeat, view, type Act, type CardEv } from './beats.ts'
@@ -26,16 +26,45 @@ import { Radio } from './Radio.tsx'
 import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollAsk, RollPanel } from './Sheets.tsx'
 import { MarketForm } from './City.tsx'
 import { isMarket, isMeetPick } from './city.ts'
-import { Setup } from './Setup.tsx'
+import { Setup, type SavedInfo } from './Setup.tsx'
 
 const KEY = 'zhizn.game.v1'
-interface Saved { save: SaveFile; metrika: boolean }
+
+/**
+ * Сохранение партии (Август, 06.12: «в игре нет сохранения, как в прототипе»). Пишется после каждого ответа и каждого
+ * прочитанного листа: снимок движка с ответами (кости касанием — гранями), какие листы на столе уже прочитаны, и сводка
+ * для папки «Незакрытое дело» на бланке начала.
+ */
+export interface Saved {
+  save: SaveFile
+  metrika: boolean
+  /** Стол: до какого места журнала всё прочитано, заверенные броски, ответы на рынке (для окон «что вышло»). */
+  seen?: number
+  acks?: number[]
+  acts?: Act[]
+  /** Папка: когда сохранено, кто за столом, режим, круг, год Счёта. */
+  at?: number
+  info?: SavedInfo
+}
 
 function loadSaved(): Saved | null {
-  try { const raw = localStorage.getItem(KEY); return raw ? (JSON.parse(raw) as Saved) : null } catch { return null }
+  try { const raw = localStorage.getItem(KEY); const x = raw ? (JSON.parse(raw) as Saved | null) : null; return x && x.save ? x : null } catch { return null }
 }
-function store(e: Engine | null, metrika: boolean): void {
-  try { if (e) localStorage.setItem(KEY, JSON.stringify({ save: e.save(), metrika })); else localStorage.removeItem(KEY) } catch { /* место кончилось — играем без сохранения */ }
+function store(x: Saved | null): void {
+  try { if (x) localStorage.setItem(KEY, JSON.stringify(x)); else localStorage.removeItem(KEY) } catch { /* место кончилось — играем без сохранения */ }
+}
+function infoOf(e: Engine, metrika: boolean): SavedInfo {
+  const s = e.state
+  const w = content.tables.world
+  const human = s.players.find((p) => !s.config.seats[p.seat]?.ai)
+  return {
+    names: s.config.seats.filter((x) => !x.ai).map((x) => x.name),
+    mode: modeName(s.config),
+    round: s.round + 1,
+    rounds: s.config.rounds ?? w.worldTurns[s.config.span] * w.roundsPerWorldTurn,
+    ...(human && metrika && s.phase !== 'подготовка' ? { year: yearOf(human) } : {}),
+    ...(e.over ? { over: true } : {}),
+  }
 }
 
 /** «Сказка»: что уже собрано в мире — под вопросом сборки. */
@@ -75,12 +104,17 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   const e = box.e
 
   /** Любое действие с движком: ошибка не роняет экран, а показывается вместе с зерном. */
-  const act = (fn: (x: Engine | null) => Engine | null, metrikaNow = metrika) => {
+  const act = (fn: (x: Engine | null) => Engine | null) => {
     let next = box.e
     try { setError(''); next = fn(box.e) } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
-    store(next, metrikaNow)
     setBox({ e: next })
   }
+  // Сохранение — после каждого ответа и каждого прочитанного листа (движок меняется на месте: box — новый кадр).
+  useEffect(() => {
+    const x = box.e
+    if (!x) return
+    try { store({ save: x.save(), metrika, seen, acks: [...acks], acts, at: Date.now(), info: infoOf(x, metrika) }) } catch { /* без сохранения — не беда */ }
+  }, [box, metrika, seen, acks, acts])
   const human = (x: Engine, seat: number | undefined) => seat !== undefined && !x.state.config.seats[seat]?.ai
   /** «Ход за ИИ» у человека — ИИ «Нормально». */
   const aiId = (x: Engine) => aiAnswer(x.g, x.pending!, x.state.config.seats[x.pending!.player]?.ai ?? 'normal')
@@ -92,17 +126,26 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   }
   const reset = () => { setSeen(0); setAcks(new Set()); setActs([]); setAccepted(0) }
   // Кости касанием (Август, 06.12): человек бросает ход и проверки сам.
-  const start = (config: GameConfig) => { reset(); setMetrika(false); act(() => autoAI(new Engine(content, { ...config, tapDice: true })), false) }
+  const start = (config: GameConfig) => { reset(); setMetrika(false); act(() => autoAI(new Engine(content, { ...config, tapDice: true }))) }
+  /** Продолжить дело: движок по ответам, стол — как был (что прочитано, что заверено). */
   const resume = () => {
     if (!saved) return
     act(() => {
-      const y = Engine.load(content, saved.save)
+      let y: Engine
+      try { y = Engine.load(content, saved.save) } catch {
+        // Игра обновилась, и ответы старой партии больше не сходятся с правилами: такое дело не открыть.
+        throw new Error('это дело начато в прежней версии игры и не открывается — начни новое (папку можно убрать)')
+      }
       reset()
-      setSeen(y.state.log.length)
+      const n = y.state.log.length
+      setSeen(Math.min(saved.seen ?? n, n))
+      setAcks(new Set(saved.acks ?? []))
+      setActs(saved.acts ?? [])
       setMetrika(saved.metrika)
       return autoAI(y)
-    }, saved.metrika)
+    })
   }
+  const discard = () => { store(null); setSaved(null); setError('') }
   const answer = (id: string) => act((x) => {
     const r = x?.pending
     if (x && r && r.type === 'действие' && human(x, r.player) && id !== 'конец') {
@@ -134,7 +177,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     queueMicrotask(() => { setSeen((v) => Math.min(v, y.state.log.length)); setAcks(new Set()) })
     return y
   })
-  const quit = () => { store(null, false); setSaved(null); setError(''); setMetrika(false); setLooking(false); reset(); setBox({ e: null }) }
+  const quit = () => { store(null); setSaved(null); setError(''); setMetrika(false); setLooking(false); reset(); setBox({ e: null }) }
 
   // Заверенный бросок не отменить: иначе «Отменить ответ» превращается в переброс.
   const lastIsRoll = (x: Engine | null) => { try { return !!x && /^\d+(,\d+)*$/.test(x.save().answers.at(-1) ?? '') } catch { return false } }
@@ -144,7 +187,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   ]
 
   if (!e) {
-    return <div className="g-root"><div className="g-screen"><Setup onStart={start} onResume={resume} canResume={!!saved} />{error && <p className="g-error">Ошибка движка: {error}</p>}</div></div>
+    return <div className="g-root"><div className="g-screen"><Setup onStart={start} onResume={resume} onDiscard={discard} saved={saved?.info ? { ...saved.info, at: saved.at } : saved ? { names: [], mode: '', round: 0, rounds: 0 } : undefined} />{error && <p className="g-error">Ошибка движка: {error}</p>}</div></div>
   }
 
   const s = e.state
@@ -168,7 +211,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     const who = humans[Math.min(accepted, humans.length - 1)]
     const accept = () => {
       if (accepted + 1 < humans.length) { setAccepted(accepted + 1); return }
-      setMetrika(true); setSeen(firstTurn < 0 ? s.log.length : firstTurn); store(e, true)
+      setMetrika(true); setSeen(firstTurn < 0 ? s.log.length : firstTurn)
     }
     return <div className="g-root"><div className="g-screen g-dark"><Metrika key={who.seat} e={e} p={who} onAccept={accept} /></div></div>
   }

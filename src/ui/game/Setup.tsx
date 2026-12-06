@@ -2,16 +2,41 @@
  * Начало партии (этап 5б-1): бланк Бюро «Распоряжение о назначении». Позывной печатается машинкой — «Случайно» набирает
  * номер Бюро по букве (как ввод имени на бланке в Buckshot Roulette, ориентир Августа 29.11). Места за столом: человек или
  * ИИ (уровень, архетип), режим «Быль» или «Сказка», зерно — в «служебном». Подпись ставит штамп и начинает партию.
+ * Сохранённая партия — папкой «Незакрытое дело» сверху (Август, 06.12: «в игре нет сохранения» — кнопку не было видно).
  */
 import { useEffect, useRef, useState } from 'react'
 import { ARCHETYPES, bureauName } from '../../engine/ai/persona.ts'
 import type { GameConfig, SeatConfig } from '../../engine/types.ts'
+import { splitName } from './content.ts'
+
+/** Сводка сохранённой партии — для папки: кто за столом, режим, круг, год Счёта, когда сохранено. */
+export interface SavedInfo { names: string[]; mode: string; round: number; rounds: number; year?: number; over?: boolean; at?: number }
+
+/** Папка «Незакрытое дело»: сохранённая партия — продолжить или убрать (второе — с подтверждением). */
+function OpenCase({ info, onResume, onDiscard }: { info: SavedInfo; onResume: () => void; onDiscard: () => void }) {
+  const [sure, setSure] = useState(false)
+  const when = info.at ? new Date(info.at).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''
+  const who = info.names.map((n) => `«${splitName(n).call}»`).join(', ')
+  return (
+    <article className="g-case" aria-label="незакрытое дело">
+      <span className="g-case-stamp">Дело<br />не закрыто</span>
+      <p className="mk-form">Бюро переписи · незакрытое дело</p>
+      <h2 className="g-case-who">{who || 'Партия'}</h2>
+      <p className="g-case-meta">{[info.mode, info.rounds ? `круг ${Math.min(info.round, info.rounds)} из ${info.rounds}` : '', info.year ? `Сч. ${info.year}` : '', info.over ? 'партия окончена' : ''].filter(Boolean).join(' · ')}</p>
+      {when && <p className="g-case-when">Сохранено {when}</p>}
+      <div className="g-sign">
+        <button className="mk-main" onClick={onResume}>Продолжить дело</button>
+        <button className="g-chip ghost" onClick={() => (sure ? onDiscard() : setSure(true))}>{sure ? 'Точно убрать?' : 'Убрать в архив'}</button>
+      </div>
+    </article>
+  )
+}
 
 const AI_LEVELS: [NonNullable<SeatConfig['ai']>, string][] = [['easy', 'Легко'], ['normal', 'Нормально'], ['hard', 'Сложно']]
 const randomArchetype = () => ARCHETYPES[Math.floor(Math.random() * ARCHETYPES.length)].id
 const aiSeat = (): SeatConfig => ({ name: bureauName(), ai: 'normal', archetype: randomArchetype() })
 
-export function Setup({ onStart, onResume, canResume }: { onStart: (c: GameConfig) => void; onResume?: () => void; canResume: boolean }) {
+export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: GameConfig) => void; onResume: () => void; onDiscard: () => void; saved?: SavedInfo }) {
   const [seats, setSeats] = useState<SeatConfig[]>(() => [{ name: '' }, aiSeat()])
   const [start, setStart] = useState<'dice' | 'tale'>('dice')
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000))
@@ -48,6 +73,7 @@ export function Setup({ onStart, onResume, canResume }: { onStart: (c: GameConfi
 
   return (
     <div className="g-setup">
+      {saved && <OpenCase info={saved} onResume={onResume} onDiscard={onDiscard} />}
       <article className="g-form">
         <p className="mk-form">Бюро переписи · Распоряжение о назначении</p>
         <h1 className="g-form-title">Назначение инспекторов</h1>
@@ -105,7 +131,6 @@ export function Setup({ onStart, onResume, canResume }: { onStart: (c: GameConfi
 
         <div className="g-sign">
           <button className="mk-main" disabled={!ready} onClick={sign}>Подписать и начать</button>
-          {canResume && onResume && <button className="g-chip" onClick={onResume}>Продолжить дело</button>}
           {signed && <span className="g-stamp-sign">Назначен</span>}
         </div>
       </article>
