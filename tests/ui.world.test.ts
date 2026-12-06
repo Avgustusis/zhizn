@@ -191,10 +191,41 @@ describe('Бюро (5в-3): «Письмо Предшественника»', ()
     expect(JSON.stringify(blocks)).not.toMatch(/&#91;|\\\[|\[илл\./)
   })
 
-  it('иллюстрации: L01–L08 без L04 и R01–R07; разметка жирного и курсива', () => {
+  it('иллюстрации: L01–L08 без L04, R01–R07, листы книги; без «Вестника» и смены портрета; разметка жирного и курсива', () => {
     expect(illustration('L01 — Обложка')).toBe('lore/L01')
     expect(illustration('L04 · что-то')).toBeUndefined()
     expect(illustration('агитплакат, на ленте')).toBeUndefined()
+    expect(illustration('A07 — агитплакат')).toBeUndefined()
+    expect(illustration('VA_ru — «Вестник Академии», таблица II')).toBeUndefined()
+    expect(illustration('AZ0_ru — пособие')).toBe('lore/AZ0_ru')
+    expect(illustration('M01 — больница, плакат с рынка')).toBe('market/M01')
+    expect(illustration('Хаддры · образец письма')).toBe('scripts/haddry')
     expect(inline('Поэт **Тойв Ренн** *не* записывал')).toEqual([{ text: 'Поэт ' }, { b: true, text: 'Тойв Ренн' }, { text: ' ' }, { i: true, text: 'не' }, { text: ' записывал' }])
+  })
+
+  it('книга 06.12: у культур образцы письма, кадр с фронта с припиской, правки соавтора и фраза Августа о Совете', () => {
+    const text = (c: number) => JSON.stringify(chapters[c].blocks)
+    const cultures = chapters[3].blocks.find((b) => b.t === 'list')
+    expect(cultures?.t === 'list' && cultures.items.map((x) => x.culture)).toEqual([...CULTURES])
+    expect(cultures?.t === 'list' && cultures.items.every((x) => x.img?.startsWith('scripts/') && existsSync(`public/art/${x.img}.webp`))).toBe(true)
+    // Письмо 8: кадр с видеокассеты, поверх — экран магнитофона, сразу за ним — приписка о подчинённом.
+    const war = chapters[8].blocks
+    const at = war.findIndex((b) => b.t === 'img' && b.img === 'lore/V08')
+    expect(at).toBeGreaterThan(-1)
+    expect(war[at]).toMatchObject({ caption: 'кадр с видеокассеты, хроника с передовой', osd: ['▶ PLAY', 'СЧ. 289 · 06:42'] })
+    expect(war[at + 1]).toMatchObject({ t: 'note', text: expect.stringMatching(/^Мой старый подчинённый/) })
+    expect(text(10)).toContain('войти в Совет можно начиная с должности Инспектора переписи')
+    expect(text(10)).not.toContain('только из кресла Генерального инспектора')
+    // Правки соавтора: письменности, «почти» и паспорт, детство и класс, десять способов править, «Великий крах», утраты и долги.
+    expect(text(3)).toContain('Семь культур — это семь письменностей')
+    expect(text(5)).toContain('«Почти» я понял в стране госсоциализма')
+    expect(text(5)).toContain('Паспорт едет медленнее человека')
+    expect(text(6)).toContain('Детство не стоит на месте')
+    expect(text(6)).toContain('По одному желанию его не меняют')
+    expect(text(7)).toContain('десять способов править')
+    expect(text(8)).toContain('«Великий крах»')
+    expect(text(11)).toContain('Вместе с делом переходят и долги')
+    // Заметка с уточнителем («стрелка к …») — тоже заметка, а не абзац в звёздочках.
+    expect(parseLetter('# Т\n\n# Часть\n\n## Глава\n\n*\\[На полях, от руки, стрелка к «в один день»:\\] Текст.*\n')[0].blocks).toEqual([{ t: 'note', text: 'Текст.' }])
   })
 })

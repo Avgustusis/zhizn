@@ -26,7 +26,20 @@ function BlockView({ b }: { b: Block }) {
   switch (b.t) {
     case 'p': return <p><Text text={b.text} /></p>
     case 'note': return <p className="g-bu-note"><Text text={b.text} /></p>
-    case 'img': return b.img ? <figure className="g-bu-fig"><img src={artUrl(b.img)} alt={b.caption} loading="lazy" /></figure> : null
+    case 'img': {
+      if (!b.img) return null
+      const src = artUrl(b.img)
+      // Снимок открывается крупно в новой вкладке (карты и пособия мелкие на телефоне); кадр с кассеты — с экраном поверх.
+      return (
+        <figure className={`g-bu-fig${b.osd ? ' vhs' : ''}`}>
+          <a className="g-bu-ph" href={src} target="_blank" rel="noopener">
+            <img src={src} alt={b.caption} loading="lazy" />
+            {b.osd && <span className="g-bu-osd">{b.osd.map((l, i) => <span key={i}>{l}</span>)}</span>}
+          </a>
+          {b.caption && <figcaption>{b.caption}</figcaption>}
+        </figure>
+      )
+    }
     case 'quote': return (
       <blockquote className="g-bu-secret">
         {b.head && <p className="g-bu-grif">{b.head}</p>}
@@ -40,7 +53,15 @@ function BlockView({ b }: { b: Block }) {
       </table></div>
     )
     case 'list': {
-      const items = b.items.map((it, i) => <li key={i}>{it.img && <img src={artUrl(it.img)} alt="" loading="lazy" />}<Text text={it.text} /></li>)
+      // У расы — портрет; у культуры — образец её письма, по касанию — её страница «Азбуки».
+      const items = b.items.map((it, i) => (
+        <li key={i}>
+          {it.img && (it.culture
+            ? <a className="g-bu-sample" href={azbukaUrl(CULTURES.indexOf(it.culture) + 1)} target="_blank" rel="noopener" title={`${it.culture}: страница «Азбуки»`}><img src={artUrl(it.img)} alt={`Письмо: ${it.culture}`} loading="lazy" /></a>
+            : <img src={artUrl(it.img)} alt="" loading="lazy" />)}
+          <Text text={it.text} />
+        </li>
+      ))
       return b.ordered ? <ol className="g-bu-list">{items}</ol> : <ul className="g-bu-list">{items}</ul>
     }
   }
