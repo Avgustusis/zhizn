@@ -3,11 +3,11 @@
  * квитанции отказа и предупреждения, остаток действий. Чистые функции без React: их проверяют тесты, экран только рисует.
  */
 import type { Node } from '../../data/schema.ts'
-import { cond } from '../../engine/cond.ts'
+import { cond, kindOf } from '../../engine/cond.ts'
 import { countryOf, type G } from '../../engine/core.ts'
 import { rings } from '../../engine/market.ts'
 import { gateNote, gateOf } from '../../engine/turn.ts'
-import type { Action, Option, Player, Request, Slot } from '../../engine/types.ts'
+import type { Action, Cls, Culture, Option, Player, Request, Slot } from '../../engine/types.ts'
 import { placeArt } from './art.ts'
 import { actionById, content } from './content.ts'
 
@@ -82,6 +82,75 @@ export const buildingArt = (id: string): string | undefined => placeArt(ART_PLAC
 
 export const YOUTH = 'Рынок молодости'
 
+/**
+ * Вывеска лавки письмом одной из семи культур — как на поле «Город» соавтора (reference/components/City.dc.html,
+ * столбик справа от плаката; письменность каждой плитки снята с поля, Август 06.12).
+ */
+export const SIGN: Record<string, Culture> = {
+  'Завод': 'Карвенцы', 'Пивная': 'Сарды', 'Двор': 'Хаддры', 'Храм': 'Олейцы', 'Больница': 'Олейцы', 'Вокзал': 'Хаддры',
+  'Семья': 'Эшвины', 'Барахолка': 'Эшвины', 'Микрозаймы': 'Олейцы', 'Лотерея': 'Карвенцы', 'Притон': 'Веллийцы', 'Порт и склады': 'Сарды',
+  'Институт': 'Олейцы', 'Спортзал': 'Веллийцы', 'Военная часть': 'Хаддры', 'Отделение полиции': 'Карвенцы', 'Дом культуры': 'Сарды', 'Клуб': 'Веллийцы',
+  'Фонд': 'Тамирцы', 'Психолог': 'Эшвины', 'Бордель': 'Веллийцы', 'Казино': 'Тамирцы',
+  'Банк и Биржа': 'Тамирцы', 'Офисы': 'Карвенцы', 'Салон красоты': 'Хаддры', 'Галерея': 'Тамирцы', 'Контора': 'Тамирцы', 'Ресторан': 'Эшвины',
+  'Заповедник': 'Сарды',
+}
+
+// ── Где герой работает ──────────────────────────────────────────────────
+
+/**
+ * Работа ■ — там, где герой по логике работает (Август, 06.12: «по классу, образованию и данным дела; если сложно —
+ * упрости: народ — завод, порт; олигархи — банк, офис; интеллигенция — университет, больница, галерея»).
+ * Только вид: правила работы те же, меняется лавка, в которой лежат «Подработка», «Работа» и «Переработка».
+ */
+const CLASS_WORK: Record<Cls, string> = {
+  'Народ': 'Завод', 'Армия': 'Военная часть', 'Полиция': 'Отделение полиции', 'Интеллигенция': 'Институт', 'Мафия': 'Порт и склады', 'Олигархи': 'Банк и Биржа',
+}
+/** Своё дело — в здании по роду дела: лавки и мастерские — на Барахолке, фирмы — в Офисах, клиника — в Больнице… */
+export const BUSINESS_WORK: Record<string, string> = {
+  'Точка на рынке': 'Барахолка', 'Ремонт обуви': 'Барахолка', 'Кафе на углу': 'Барахолка', 'Мастерская': 'Барахолка', 'Кооператив': 'Барахолка',
+  'Рекет': 'Барахолка', 'Своя бригада': 'Завод', 'Винокурня': 'Завод', 'Крупное предприятие': 'Офисы', 'Венчурная фирма': 'Офисы',
+  'Серый импорт': 'Порт и склады', 'Невольничий рынок': 'Порт и склады', 'Незаконные препараты': 'Притон', 'Частная лаборатория': 'Институт',
+  'Клиника радикальной хирургии': 'Больница', 'ЧВК': 'Военная часть', 'Фермерское хозяйство': 'Заповедник',
+}
+/** Работы ■ найма: их лавка — место работы героя. */
+export const WORK_IDS: ReadonlySet<string> = new Set(['подработка', 'работа', 'переработка'])
+
+const holds = (p: Player, name: string) => p.items.some((h) => h.name === name)
+
+/**
+ * Место работы: по классу; диплом и личное дело уточняют. Народ с дипломом — в Офисах, без документов — в Порту
+ * («здесь решают вопросы без бумаг»); интеллигенция — по сильнейшему из Интеллекта (Институт), Мудрости (Больница)
+ * и Харизмы (Галерея), без диплома — в Галерее; «учит молодых» на пенсии — в Институте.
+ */
+export function workplace(p: Player): string {
+  if (p.rules['учит молодых']) return 'Институт'
+  if (p.cls === 'Народ') return holds(p, 'Без документов') ? 'Порт и склады' : holds(p, 'Диплом') || holds(p, 'Престижный диплом') ? 'Офисы' : 'Завод'
+  if (p.cls === 'Интеллигенция') {
+    if (!holds(p, 'Диплом') && !holds(p, 'Престижный диплом')) return 'Галерея'
+    const { Интеллект: int, Мудрость: wis, Харизма: cha } = p.stats
+    return wis > int && wis >= cha ? 'Больница' : cha > int && cha > wis ? 'Галерея' : 'Институт'
+  }
+  return CLASS_WORK[p.cls]
+}
+
+/** Здание своего дела (нет дела или дело неизвестно — Барахолка, как раньше). */
+export const businessWork = (g: G, p: Player): string => {
+  const biz = p.items.find((h) => kindOf(g, h) === 'дело')
+  return (biz && BUSINESS_WORK[biz.name]) ?? 'Барахолка'
+}
+
+/** Где работа героя сейчас: есть своё дело — в его здании, иначе — место работы по классу. */
+export const workTile = (g: G, p: Player): string => (p.items.some((h) => kindOf(g, h) === 'дело') ? businessWork(g, p) : workplace(p))
+
+/** Лавка действия рынка: работы — на месте работы героя, своё дело — в его здании, прочее — по месту из правил. */
+export function stallOfAction(g: G, p: Player, a: Action): string | undefined {
+  if (a.place === YOUTH) return YOUTH
+  if (WORK_IDS.has(a.id)) return workplace(p)
+  if (a.id === 'дело') return businessWork(g, p)
+  return buildingOfPlace(a.place)
+}
+
+
 /** Встреча в Городе (метка вопроса «встреча:Здание», 5в-6): здание и встреча из колоды — по началу текста вопроса. */
 export function meetingOf(req: Request) {
   if (!req.card?.startsWith('встреча:')) return undefined
@@ -116,14 +185,14 @@ export function stallsOf(req: Request, g: G, p: Player): Map<string, Stall> {
     if (o.id === 'конец' || o.id === 'знакомство') continue
     if (o.id === 'скупка') { add('Барахолка', o); continue }
     const a = actionById(o.id)
-    const b = a?.place === YOUTH ? YOUTH : buildingOfPlace(a?.place)
+    const b = a && stallOfAction(g, p, a)
     if (b) add(b, o)
   }
   const budget = budgetOf(req)
   const asked = new Set(req.options.map((o) => o.id.replace(/@знакомство$/, '')))
   for (const a of content.actions) {
     if (asked.has(a.id) || a.id === 'знакомство' || a.place === YOUTH) continue
-    const b = buildingOfPlace(a.place)
+    const b = stallOfAction(g, p, a)
     const why = b ? missingWhy(a, budget) : undefined
     if (b && why) stall(b).missing.push({ id: a.id, label: a.label, slots: a.slots, why })
   }

@@ -171,6 +171,41 @@ export function write(scripts: Scripts, culture: Culture, text: string): Written
   return { culture, placed, frames, box: frame(placed, frames), vertical: VERTICAL.has(culture) }
 }
 
+/** Слово на куски не длиннее max знаков, как можно ровнее: «больница» по 5 → «боль», «ница». */
+export function chunks(word: string, max: number): string[] {
+  const n = Math.ceil(word.length / max)
+  const size = Math.ceil(word.length / n)
+  return Array.from({ length: n }, (_, i) => word.slice(i * size, (i + 1) * size)).filter(Boolean)
+}
+
+/**
+ * Вывеска лавки на поле «Город» (Август, 06.12: «рядом с плакатами лавок — их названия одним из типов письменности»):
+ * название столбиком в узкой полосе справа от картинки, как на поле соавтора. Карвенцы и Тамирцы — по слогу в строке
+ * (длинное название — по два), Олейцы — кусками до 4 знаков, Сарды и Эшвины — до 3 (в узкой полосе иначе мелко);
+ * Веллийцы — картушами по 4 знака, Хаддры — колонками по 5, справа налево.
+ */
+export function sign(scripts: Scripts, culture: Culture, name: string): Written {
+  const words = name.split(/\s+/).map((w) => lettersOf(w).join('')).filter(Boolean)
+  if (VERTICAL.has(culture)) return write(scripts, culture, words.flatMap((w) => chunks(w, culture === 'Веллийцы' ? 4 : 5)).join(' '))
+  let lines: string[]
+  if (culture === 'Карвенцы' || culture === 'Тамирцы') {
+    const bits = words.map((w) => syllables(w).map((sy) => (sy.c ?? '') + (sy.sign ?? '') + (sy.v ?? '')))
+    const per = bits.flat().length > 6 ? 2 : 1
+    lines = bits.flatMap((b) => Array.from({ length: Math.ceil(b.length / per) }, (_, i) => b.slice(i * per, (i + 1) * per).join('')))
+  } else lines = words.flatMap((w) => chunks(w, culture === 'Олейцы' ? 4 : 3))
+  // Строки одна под другой, каждая — по середине столбика.
+  const placed: Placed[] = []
+  let y = 0
+  for (const line of lines) {
+    const w = write(scripts, culture, line)
+    const [x0, y0, x1, y1] = w.box
+    const dx = -(x0 + x1) / 2
+    for (const pl of w.placed) placed.push({ dx: pl.dx + dx, dy: pl.dy + y - y0, paths: pl.paths })
+    y += y1 - y0 + 0.4
+  }
+  return { culture, placed, frames: [], box: frame(placed, []), vertical: false }
+}
+
 /** Что рисовать: рамка просмотра, размер в пикселях при scale пикселей на единицу знака и пути со сдвигами. */
 export interface Drawing {
   viewBox: string

@@ -6,9 +6,11 @@ import { Engine } from '../src/engine/engine.ts'
 import { rings } from '../src/engine/market.ts'
 import type { Action, Option, Request } from '../src/engine/types.ts'
 import {
-  budgetOf, buildingOfPlace, cheapest, DECOR, isMarket, isMeetPick, lawRisk, LEGEND, LEGEND_NOTE, MAP, missingWhy, noteWithoutCost, PLACES, priceSpan,
-  refusal, RINGS, shortLabel, stallsOf, TILE, TILES, tileSlots, tileState, tileTicket, warning, YOUTH, type Stall,
+  budgetOf, buildingOfPlace, BUSINESS_WORK, cheapest, DECOR, isMarket, isMeetPick, lawRisk, LEGEND, LEGEND_NOTE, MAP, missingWhy, noteWithoutCost, PLACES,
+  priceSpan, refusal, RINGS, shortLabel, SIGN, stallOfAction, stallsOf, TILE, TILES, tileSlots, tileState, tileTicket, warning, WORK_IDS, workplace, workTile,
+  YOUTH, type Stall,
 } from '../src/ui/game/city.ts'
+import { CULTURES } from '../src/data/schema.ts'
 
 const content = loadContent()
 
@@ -112,14 +114,14 @@ describe('Рынок (5в-5): лавки из вопроса движка', () =
     expect(missingWhy(a(['▲']), { acts: 0, work: 0, youth: 1 })).toBe('действия этого хода кончились')
     expect(missingWhy(a(['◆']), { acts: 0, work: 0, youth: 0 })).toBeUndefined()
     expect(missingWhy(a(['▲']), { acts: 2, work: 1, youth: 0 })).toBeUndefined()
-    // На настоящем вопросе: работа сделана — плитка «Завод» закрыта с причиной
+    // На настоящем вопросе: работа сделана — плитка места работы героя закрыта с причиной
     const e = toMarket(3)
     const req: Request = { ...e.pending!, budget: { acts: 1, work: 0, youth: 0 } }
     req.options = req.options.filter((o) => actionById(o.id)?.slots.join('') !== '■' && actionById(o.id)?.slots.length !== 2)
-    const st = stallsOf(req, e.g, e.state.players[req.player]).get('Завод')!
-    expect(st.options).toEqual([])
-    expect(st.missing.map((m) => m.id).sort()).toEqual(['переработка', 'подработка', 'работа'])
-    expect(tileState(st)).toBe(st.meet?.open ? 'открыто' : 'закрыто')
+    const p = e.state.players[req.player]
+    const st = stallsOf(req, e.g, p).get(workplace(p))!
+    expect(st.options.filter((o) => WORK_IDS.has(o.id))).toEqual([])
+    expect(st.missing.map((m) => m.id).filter((id) => WORK_IDS.has(id)).sort()).toEqual(['переработка', 'подработка', 'работа'])
   })
 
   it('выбор здания для знакомства распознаётся; главный вопрос — по «закончить ход»', () => {
@@ -242,3 +244,62 @@ describe('Тексты движка: причины на рынке', () => {
 })
 
 function actionById(id: string) { return content.actions.find((a) => a.id === id) }
+
+describe('Город (5г-7): вывески письмом и место работы', () => {
+  it('у каждой лавки — вывеска письмом одной из семи культур, как на поле соавтора; на поле — все семь', () => {
+    expect(Object.keys(SIGN).sort()).toEqual(TILES.map((t) => t.id).sort())
+    for (const c of Object.values(SIGN)) expect(CULTURES, c).toContain(c)
+    expect(new Set(Object.values(SIGN)).size).toBe(7)
+    // Снято с поля: Завод — квадраты Карвенцев, Пивная — Сарды, Двор — колонки Хаддров, Больница — овалы Олейцев.
+    expect([SIGN['Завод'], SIGN['Пивная'], SIGN['Двор'], SIGN['Больница']]).toEqual(['Карвенцы', 'Сарды', 'Хаддры', 'Олейцы'])
+  })
+
+  it('место работы — по классу; диплом, документы и «учит молодых» уточняют; интеллигенция — по сильной стороне', () => {
+    const e = toMarket(3)
+    const p = structuredClone(e.state.players[0])
+    const as = (patch: Partial<typeof p>, items: string[] = []) => workplace({ ...p, ...patch, items: items.map((name, uid) => ({ uid: 9000 + uid, name })), rules: { ...(patch.rules ?? {}) } } as typeof p)
+    const stats = (int: number, wis: number, cha: number) => ({ ...p.stats, Интеллект: int, Мудрость: wis, Харизма: cha })
+    expect(as({ cls: 'Народ' })).toBe('Завод')
+    expect(as({ cls: 'Народ' }, ['Диплом'])).toBe('Офисы')
+    expect(as({ cls: 'Народ' }, ['Без документов'])).toBe('Порт и склады')
+    expect(as({ cls: 'Армия' })).toBe('Военная часть')
+    expect(as({ cls: 'Полиция' })).toBe('Отделение полиции')
+    expect(as({ cls: 'Мафия' })).toBe('Порт и склады')
+    expect(as({ cls: 'Олигархи' })).toBe('Банк и Биржа')
+    expect(as({ cls: 'Интеллигенция', stats: stats(2, 1, 0) }, ['Диплом'])).toBe('Институт')
+    expect(as({ cls: 'Интеллигенция', stats: stats(0, 2, 1) }, ['Диплом'])).toBe('Больница')
+    expect(as({ cls: 'Интеллигенция', stats: stats(0, 1, 2) }, ['Престижный диплом'])).toBe('Галерея')
+    expect(as({ cls: 'Интеллигенция', stats: stats(2, 0, 0) })).toBe('Галерея')
+    expect(as({ cls: 'Народ', rules: { 'учит молодых': {} } })).toBe('Институт')
+  })
+
+  it('своё дело — в здании по роду дела; каждое дело каталога и каждое здание — настоящие', () => {
+    const deals = content.items.filter((i) => i.kind === 'дело').map((i) => i.name).sort()
+    expect(Object.keys(BUSINESS_WORK).sort()).toEqual(deals)
+    for (const b of Object.values(BUSINESS_WORK)) expect(TILES.some((t) => t.id === b), b).toBe(true)
+    const e = toMarket(3)
+    const p = e.state.players[0]
+    expect(workTile(e.g, p)).toBe(workplace(p))
+    const withBiz = { ...p, items: [...p.items, { uid: 9999, name: 'Частная лаборатория' }] }
+    expect(workTile(e.g, withBiz)).toBe('Институт')
+    const delo = content.actions.find((a) => a.id === 'дело')!
+    expect(stallOfAction(e.g, withBiz, delo)).toBe('Институт')
+    expect(stallOfAction(e.g, p, delo)).toBe('Барахолка')
+  })
+
+  it('на настоящем вопросе рынка работы лежат в лавке места работы героя, а не на Заводе', () => {
+    for (const seed of [3, 8, 21]) {
+      const e = toMarket(seed)
+      const req = e.pending!
+      const p = e.state.players[req.player]
+      for (const cls of ['Армия', 'Интеллигенция', 'Народ'] as const) {
+        p.cls = cls
+        const stalls = stallsOf(req, e.g, p)
+        const at = workplace(p)
+        const work = req.options.filter((o) => WORK_IDS.has(o.id)).map((o) => o.id).sort()
+        expect(stalls.get(at)?.options.filter((o) => WORK_IDS.has(o.id)).map((o) => o.id).sort() ?? [], `${seed} ${cls}`).toEqual(work)
+        if (at !== 'Завод') expect(stalls.get('Завод')?.options.some((o) => WORK_IDS.has(o.id)) ?? false, `${seed} ${cls}`).toBe(false)
+      }
+    }
+  })
+})

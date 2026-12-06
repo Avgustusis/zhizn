@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CULTURES } from '../src/data/schema.ts'
 import type { Country } from '../src/engine/types.ts'
-import { lettersOf, mrzTokens, passportCulture, pathBox, syllables, VERTICAL, write, type Scripts } from '../src/ui/game/script.ts'
+import { chunks, lettersOf, mrzTokens, passportCulture, pathBox, sign, syllables, VERTICAL, write, type Scripts } from '../src/ui/game/script.ts'
+import { PLACES, SIGN } from '../src/ui/game/city.ts'
 
 const scripts = JSON.parse(readFileSync('src/data/scripts.json', 'utf8')) as Scripts
 const ABC = 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'
@@ -108,5 +109,31 @@ describe('Машинная строка паспорта письмом стра
     const [a, b] = mrzTokens('гор', 'Бродяга Мелкой Монеты', '856464', 312)
     expect(a).toEqual([{ word: 'п' }, { fill: '<' }, { word: 'гор' }, { fill: '<<' }, { word: 'бродяга' }, { fill: '<' }, { word: 'мелкой' }, { fill: '<' }, { word: 'монеты' }])
     expect(b).toEqual([{ digits: '856464' }, { fill: '<' }, { word: 'гор' }, { fill: '<' }, { digits: '312' }])
+  })
+})
+
+describe('Вывески лавок «Города» письмом (5г-7)', () => {
+  it('куски слова — не длиннее заданного и как можно ровнее', () => {
+    expect(chunks('больница', 4)).toEqual(['боль', 'ница'])
+    expect(chunks('пивная', 3)).toEqual(['пив', 'ная'])
+    expect(chunks('дом', 4)).toEqual(['дом'])
+    expect(chunks('заповедник', 3).join('')).toBe('заповедник')
+  })
+
+  it('каждая вывеска пишется без пропусков и узким столбиком — не шире четырёх знаков, как полоса у плаката', () => {
+    for (const place of PLACES) {
+      const culture = SIGN[place.id]
+      const w = sign(scripts, culture, place.name)
+      expect(w.placed.length, place.id).toBeGreaterThan(0)
+      for (const pl of w.placed) for (const p of pl.paths) expect(p.d, `${place.id}: пустой знак`).toBeTruthy()
+      const [x0, y0, x1, y1] = w.box
+      expect(x1 - x0, `${place.id} (${culture})`).toBeLessThan(3.7)
+      expect(y1 - y0, `${place.id} (${culture})`).toBeGreaterThan(1)
+      // Букв в знаках столько же, сколько в названии (у слоговых — по слогам).
+      const letters = lettersOf(place.name).length
+      const count = w.placed.length
+      if (culture === 'Карвенцы' || culture === 'Тамирцы') expect(count, place.id).toBe(place.name.split(/\s+/).reduce((n, word) => n + syllables(word).length, 0))
+      else expect(count, place.id).toBe(letters)
+    }
   })
 })

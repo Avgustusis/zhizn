@@ -11,10 +11,12 @@ import type { GameState, Option, Player, Request } from '../../engine/types.ts'
 import { capital, glyphText } from '../text.ts'
 import { artUrl, placeArt, placeNote, placeTitle } from './art.ts'
 import {
-  budgetOf, buildingArt, DECOR, isMeetPick, LEGEND, LEGEND_NOTE, MAP, meetNote, placeById, priceSpan, refusal, RINGS, shortLabel,
-  stallsOf, ticketNo, TILES, tileSlots, tileState, tileTicket, VICE, warning, YOUTH,
+  budgetOf, buildingArt, DECOR, isMeetPick, LEGEND, LEGEND_NOTE, MAP, meetNote, placeById, priceSpan, refusal, RINGS, shortLabel, SIGN,
+  stallOfAction, stallsOf, ticketNo, TILES, tileSlots, tileState, tileTicket, VICE, warning, WORK_IDS, workTile, YOUTH,
   type Budget, type DecorKind, type Stall, type Ticket, type TileState,
 } from './city.ts'
+import { drawing, sign, type Drawing, type Scripts } from './script.ts'
+import { useScripts } from './scriptsData.ts'
 import { actionById, content, splitName } from './content.ts'
 import { useChoice } from './choice.ts'
 import { AskForm, OptionRow, SHOWN_OFF, StampButton } from './Sheets.tsx'
@@ -97,7 +99,7 @@ function Market({ s, g, req, p, onAnswer }: { s: GameState; g: G; req: Request; 
           {view === 'карта' ? (
             <>
               {youth && <button className="g-youth-banner" onClick={() => openTile(YOUTH)}><SlotIcon s="◆" size={14} /> Рынок молодости <small>решений за ход: {budget.youth}</small></button>}
-              <CityMap stalls={stalls} seat={p.seat} onTile={openTile} />
+              <CityMap stalls={stalls} seat={p.seat} work={workTile(g, p)} onTile={openTile} />
               {stall && <StallSheet g={g} p={p} st={stall} pick={pick} onBack={back} onTicket={setTicket} />}
             </>
           ) : <MarketList g={g} p={p} req={req} pick={pick} onTicket={setTicket} />}
@@ -158,7 +160,8 @@ function LegendPlate() {
 
 // ── Поле ────────────────────────────────────────────────────────────────
 
-function CityMap({ stalls, seat, onTile }: { stalls: Map<string, Stall>; seat: number; onTile: (id: string) => void }) {
+function CityMap({ stalls, seat, work, onTile }: { stalls: Map<string, Stall>; seat: number; work: string; onTile: (id: string) => void }) {
+  const scripts = useScripts()
   const box = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(() => (ZOOMS.includes(readPref().zoom ?? 0) ? readPref().zoom! : ZOOMS[1]))
   const center = useRef<{ x: number; y: number } | null>(null)
@@ -219,7 +222,7 @@ function CityMap({ stalls, seat, onTile }: { stalls: Map<string, Stall>; seat: n
                 <span>{d.name}</span>{d.small && <small>{d.small}</small>}
               </div>
             ))}
-            {TILES.map((t) => <Tile key={t.id} id={t.id} x={t.x} y={t.y} st={stalls.get(t.id)} onOpen={onTile} />)}
+            {TILES.map((t) => <Tile key={t.id} id={t.id} x={t.x} y={t.y} st={stalls.get(t.id)} work={t.id === work && hasWork(stalls.get(t.id))} scripts={scripts} onOpen={onTile} />)}
           </div>
         </div>
       </div>
@@ -231,8 +234,38 @@ function CityMap({ stalls, seat, onTile }: { stalls: Map<string, Stall>; seat: n
   )
 }
 
-/** Плитка лавки: имя в полосе кольца (пороки — красная), картинка, значки действий и цена, 📇 — знакомство. */
-function Tile({ id, x, y, st, onOpen }: { id: string; x: number; y: number; st?: Stall; onOpen: (id: string) => void }) {
+/** В лавке есть работа ■ (найм или своё дело — открытая, закрытая или уже сделанная в этом ходу). */
+const hasWork = (st?: Stall): boolean => !!st && [...st.options.map((o) => o.id), ...st.missing.map((m) => m.id)].some((id) => WORK_IDS.has(id) || id === 'дело')
+
+/** Вывеска письмом: столбик знаков, в пределах полосы 15 × 58 точек; линии не тоньше 0,9 точки. */
+const SIGN_BOX = { w: 15, h: 58 }
+const signs = new Map<string, Drawing>()
+function Sign({ scripts, id, name }: { scripts: Scripts; id: string; name: string }) {
+  const culture = SIGN[id]
+  let d = signs.get(id)
+  if (!d) {
+    const w = sign(scripts, culture, name)
+    const [x0, y0, x1, y1] = w.box
+    const fit = Math.min(SIGN_BOX.w / (x1 - x0), SIGN_BOX.h / (y1 - y0))
+    d = drawing(w, fit, 'currentColor')
+    d.paths = d.paths.map((p) => (p.sw ? { ...p, sw: Math.max(p.sw, 0.9 / fit) } : p))
+    signs.set(id, d)
+  }
+  return (
+    <span className="g-tile-sign" title={`Вывеска: ${culture}`}>
+      <svg viewBox={d.viewBox} width={d.width} height={d.height} aria-hidden>
+        {d.paths.map((p, i) => <path key={i} d={p.d} transform={p.transform} fill={p.fill} stroke={p.stroke} strokeWidth={p.sw} strokeLinecap={p.cap} strokeLinejoin={p.join} />)}
+      </svg>
+    </span>
+  )
+}
+
+/**
+ * Плитка лавки — плакат, как на поле «Город»: имя в полосе кольца (пороки — красная), картинка в тонкой белой рамке,
+ * справа за белой чертой — вывеска письмом одной из семи культур; внизу значки действий и цена, 📇 — знакомство,
+ * зелёный ■ — здесь работа героя.
+ */
+function Tile({ id, x, y, st, work, scripts, onOpen }: { id: string; x: number; y: number; st?: Stall; work: boolean; scripts?: Scripts; onOpen: (id: string) => void }) {
   const place = placeById(id)
   const state = tileState(st)
   const art = buildingArt(id)
@@ -241,16 +274,20 @@ function Tile({ id, x, y, st, onOpen }: { id: string; x: number; y: number; st?:
   const name = place?.name ?? id
   return (
     <button
-      className={`g-tile r-${RING_CODE[ring]} s-${STATE_CODE[state]}${VICE.has(id) ? ' vice' : ''}`}
+      className={`g-tile r-${RING_CODE[ring]} s-${STATE_CODE[state]}${VICE.has(id) ? ' vice' : ''}${work ? ' work' : ''}`}
       style={{ left: x, top: y }} onClick={() => onOpen(id)} disabled={state === 'пусто'}
-      aria-label={`${name}: ${state}${price ? `, ${price}` : ''}`}
+      aria-label={`${name}: ${state}${price ? `, ${price}` : ''}${work ? ', здесь твоя работа' : ''}`}
     >
       <span className="g-tile-name">{name}</span>
-      <span className="g-tile-art">{art ? <img src={artUrl(art)} alt="" loading="lazy" draggable={false} /> : <i>{name.slice(0, 1)}</i>}</span>
+      <span className="g-tile-art">
+        <span className="g-tile-pic">{art ? <img src={artUrl(art)} alt="" loading="lazy" draggable={false} /> : <i>{name.slice(0, 1)}</i>}</span>
+        {scripts && SIGN[id] && <Sign scripts={scripts} id={id} name={name} />}
+      </span>
       <span className="g-tile-foot">
         <span className="g-tile-slots">{tileSlots(st).map((k) => <span key={k}>{[...k].map((x2, i) => <SlotIcon key={i} s={x2 as '■' | '▲' | '◆'} size={11} />)}</span>)}</span>
         {price && <b>{price}</b>}
       </span>
+      {work && <span className="g-tile-work" title="здесь твоя работа"><SlotIcon s="■" size={13} /></span>}
       {st?.meet && <span className={'g-tile-meet' + (st.meet.open ? '' : ' shut')} title={st.meet.open ? 'здесь можно познакомиться' : `знакомство: ${st.meet.off}`}>📇</span>}
       {state === 'нет денег' && <span className="g-tile-stamp">нет денег</span>}
       {state === 'закрыто' && <span className="g-tile-stamp grey">закрыто</span>}
@@ -342,7 +379,9 @@ function MarketList({ g, p, req, pick, onTicket }: { g: G; p: Player; req: Reque
   const groups = new Map<string, Option[]>()
   for (const o of req.options) {
     if (o.id === 'конец' || o.id === 'скупка') continue
-    const place = o.id === 'знакомство' ? 'Знакомство в Городе' : actionById(o.id.replace(/@знакомство$/, ''))?.place ?? 'Прочее'
+    const a = actionById(o.id.replace(/@знакомство$/, ''))
+    // Работа и своё дело — под зданием, где герой работает (как на карте); прочее — по месту из правил.
+    const place = o.id === 'знакомство' ? 'Знакомство в Городе' : a && (WORK_IDS.has(a.id) || a.id === 'дело') ? stallOfAction(g, p, a)! : a?.place ?? 'Прочее'
     groups.set(place, [...(groups.get(place) ?? []), o])
   }
   const sell = req.options.find((o) => o.id === 'скупка')
@@ -354,7 +393,7 @@ function MarketList({ g, p, req, pick, onTicket }: { g: G; p: Player; req: Reque
         const open = list.filter((o) => !o.off)
         const shown = list.filter((o) => o.off && o.off !== 'нет денег' && SHOWN_OFF.test(o.off))
         if (!open.length && !shown.length) return null
-        const art = placeArt(place)
+        const art = placeArt(place) ?? buildingArt(place)
         return (
           <section key={place} className="g-place">
             <h3 className="g-place-h">{art && <img src={artUrl(art)} alt="" />}<span>{placeTitle(place)}{placeNote(place) && <small> ({placeNote(place)})</small>}</span></h3>
