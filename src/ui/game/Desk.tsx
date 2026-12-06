@@ -1,5 +1,5 @@
 /**
- * Стол Генерального инспектора (этап 5б-2): мировые часы, личное дело (Дело, Журнал, Предметы, Паспорт, Смысл, Мир, Бюро),
+ * Стол Генерального инспектора (этап 5б-2): мировые часы, личное дело (Дело, Предметы, Паспорт, Смысл, Мир, Журнал, Бюро),
  * «Метрика» рождения (радио «Общая волна» — Radio.tsx). Вид — макет 5а (src/ui/mock), данные — состояние движка.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -89,11 +89,11 @@ export function Stats({ p }: { p: Player }) {
 }
 
 /** Печать в две строки (стигма, статус): квадратнее, чем длинная лента. */
-export function Stamp({ text, kind, big }: { text: string; kind: 'stigma' | 'status'; big?: boolean }) {
+export function Stamp({ text, kind, big, title }: { text: string; kind: 'stigma' | 'status'; big?: boolean; title?: string }) {
   const lines = stampLines(text)
   const len = Math.max(...lines.map((l) => l.length))
   return (
-    <span className={(kind === 'stigma' ? 'mk-stigma' : 'mk-status') + ' g-stamp' + (big ? ' big' : '') + (lines.length > 1 ? ' two' : '')} style={{ ['--len' as string]: len }}>
+    <span className={(kind === 'stigma' ? 'mk-stigma' : 'mk-status') + ' g-stamp' + (big ? ' big' : '') + (lines.length > 1 ? ' two' : '')} style={{ ['--len' as string]: len }} title={title}>
       {lines.map((l, i) => <span key={i}>{l}</span>)}
     </span>
   )
@@ -103,8 +103,11 @@ const poles = (vals: number[], axes: readonly (readonly [string, string])[]) =>
   [2, 1].flatMap((lvl) => axes.flatMap(([a, b], i) => (Math.abs(vals[i]) === lvl ? [`${vals[i] < 0 ? a : b}${lvl === 2 ? ' (сильно)' : ''}`] : [])))
 
 type Tab = 'дело' | 'журнал' | 'предметы' | 'паспорт' | 'смысл' | 'мир' | 'бюро'
-/** Вкладки: свои листы дела, затем общие — газета «Мир» и шкаф «Бюро» (Август 04.12: «Мир» — правее «Смысла»). */
-const TABS: [Tab, string][] = [['дело', 'Дело'], ['журнал', 'Журнал'], ['предметы', 'Предметы'], ['паспорт', 'Паспорт'], ['смысл', 'Смысл 🔒'], ['мир', 'Мир'], ['бюро', 'Бюро']]
+/**
+ * Вкладки: свои листы дела, газета «Мир», журнал, шкаф «Бюро». Август 04.12: «Мир» — правее «Смысла»; 06.12: «Журнал» —
+ * правее «Мира» (открывают реже, последние строки журнала и так внизу «Дела»).
+ */
+const TABS: [Tab, string][] = [['дело', 'Дело'], ['предметы', 'Предметы'], ['паспорт', 'Паспорт'], ['смысл', 'Смысл 🔒'], ['мир', 'Мир'], ['журнал', 'Журнал'], ['бюро', 'Бюро']]
 /** Вкладки со своей бумагой: газета, паспортная книжка, шкаф. Шапка формы Ж-1 у них не нужна. */
 const OWN_PAPER: Partial<Record<Tab, string>> = { 'паспорт': 'g-sheet-pass', 'мир': 'g-sheet-news', 'бюро': 'g-sheet-bureau' }
 
@@ -162,6 +165,8 @@ function Front({ e, p }: { e: Engine; p: Player }) {
   const statuses = p.items.filter((h) => content.items.find((x) => x.name === h.name)?.kind === 'статус')
   const stigmas = p.items.filter((h) => content.items.find((x) => x.name === h.name)?.kind === 'стигма')
   const vozmMax = p.cls === 'Олигархи' ? caps.vozmOligarch : caps.vozm
+  // Срыв: до конца отрезка рынок закрыт, кроме лечения, — печатью рядом со званиями и долгом (Август, 06.12).
+  const broke = !!p.rules['срыв']
   const inst = p.inst ? (p.inst.kind === 'фронт' ? `на «Фронте»${p.inst.foreign ? ' (доброволец)' : ''}` : p.inst.kind) : ''
   const portrait = raceArt(p.race)
   return (
@@ -192,10 +197,11 @@ function Front({ e, p }: { e: Engine; p: Player }) {
       <p className="g-line"><small>Культура</small>{cult.join(', ') || 'ровная'}</p>
       <p className="g-line"><small>Характер</small>{chars.join(', ') || 'ровный'}</p>
       <p className="g-line"><small>Стаж</small>{p.stazh}</p>
-      {(statuses.length > 0 || stigmas.length > 0) && (
+      {(statuses.length > 0 || stigmas.length > 0 || broke) && (
         <div className="mk-marks">
           {statuses.map((h) => <Stamp key={h.uid} text={h.name} kind="status" />)}
           {stigmas.map((h) => <Stamp key={h.uid} text={h.name} kind="stigma" />)}
+          {broke && <Stamp text="Срыв" kind="stigma" title="Срыв: до конца отрезка открыты только больница, психолог, семья и Дом культуры" />}
         </div>
       )}
       <Journal s={s} p={p} />

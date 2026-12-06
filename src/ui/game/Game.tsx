@@ -199,7 +199,10 @@ export default function Game({ onExit }: { onExit?: () => void }) {
               {mode === 'bar' && req ? (
                 <>
                   <button className="mk-main" onClick={() => answer(req.options.find((o) => o.id === 'бросок' && !o.off)?.id ?? req.options.find((o) => !o.off)!.id)}>🎲 {req.options.some((o) => o.id === 'бросок') ? 'Бросить D6 — ход' : capital(glyphText(req.options.find((o) => !o.off)!.label))}</button>
-                  {req.options.filter((o) => !o.off && o.id !== 'бросок').map((o) => <button key={o.id} className="g-alt" title={o.note} onClick={() => answer(o.id)}>{capital(glyphText(o.label))}</button>)}
+                  {req.options.filter((o) => o.id !== 'бросок' && (!o.off || o.id === 'эмиграция')).map((o) => o.off
+                    // Уехать не на что: кнопки нет, вместо неё плашка (Август, 06.12; название рабочее).
+                    ? <p key={o.id} className="g-alt-off" role="note"><b>Не позволено состоянием</b><small>{capital(o.off)}</small></p>
+                    : <button key={o.id} className="g-alt" title={o.note} onClick={() => answer(o.id)}>{capital(glyphText(o.label))}</button>)}
                 </>
               ) : (
                 <span className="g-wait">{e.over ? 'Партия окончена' : req ? 'Сначала дочитай лист на столе' : 'Ходят другие инспекторы…'}</span>

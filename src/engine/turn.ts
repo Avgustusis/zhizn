@@ -10,7 +10,7 @@ import { happinessOf, markEntry, meaningAtEntry, meaningOf, settle } from './mea
 import { rollFashion } from './setup.ts'
 import { businessAtEntry, money } from './market.ts'
 import { whyNot } from './explain.ts'
-import { acculturate, decayStigmas, deportRisk, emigrate, grewUpCitizen, naturalize, emigrationSummary } from './emigration.ts'
+import { acculturate, cheapestMove, decayStigmas, deportRisk, emigrate, grewUpCitizen, naturalize, emigrationSummary } from './emigration.ts'
 import { backToFront, frontTurn, volunteerAsk, volunteerSides } from './war.ts'
 import { afterCard, atSegment } from './items.ts'
 import { pawn, sellable } from './life.ts'
@@ -433,15 +433,22 @@ export function* playerTurn(g: G, p: Player): Flow {
     // С Молодости можно эмигрировать вместо движения (концепция, «Виды отъезда»); в войну — уйти добровольцем.
     const canLeave = !p.inst && p.seg >= SEGMENTS.indexOf('Молодость')
     const volunteer = leave ? [] : volunteerSides(g, p)
+    // Передумал («остаться» в окне эмиграции или добровольцев) — снова выбор хода, уже без этого варианта (Август, 06.12:
+    // раньше «остаться» сразу бросало кубик хода, а отказ от «Фронта» съедал ход целиком).
+    const declined = new Set<string>()
     let how = 'сиделка'
-    while (how === 'сиделка' || how === 'сыграть' || how === 'скупка') {
+    let moved = false
+    while (how === 'сиделка' || how === 'сыграть' || how === 'скупка' || how === 'передумал') {
+      // Уехать не на что — вариант закрыт, на экране вместо кнопки плашка (Август, 06.12).
+      const need = cheapestMove(g, p)
+      const broke = need > 0 && need > p.vozm ? { off: `не на что уехать: дешевле всего — ${need} возм., у тебя ${p.vozm < 0 ? `−${-p.vozm}` : p.vozm}` } : {}
       how = yield* ask(g, p, 'ход', `${p.name}: твой ход`, [
       { id: 'бросок', label: 'бросить кубик' },
       // Из закрытой страны (госсоциализм, военная диктатура, полицейское государство) «по своей воле» не выпускают — только нелегально.
-      ...(canLeave ? [t.emigration.closed.includes(countryOf(g, p).ideology)
-        ? { id: 'эмиграция', label: 'уехать нелегально вместо хода', note: emigrationSummary(g, p) }
-        : { id: 'эмиграция', label: 'эмигрировать вместо хода', note: emigrationSummary(g, p) }] : []),
-      ...(volunteer.length ? [{ id: 'доброволец', label: 'уйти добровольцем на «Фронт» вместо хода' }] : []),
+      ...(canLeave && !declined.has('эмиграция') ? [t.emigration.closed.includes(countryOf(g, p).ideology)
+        ? { id: 'эмиграция', label: 'уехать нелегально вместо хода', note: emigrationSummary(g, p), ...broke }
+        : { id: 'эмиграция', label: 'эмигрировать вместо хода', note: emigrationSummary(g, p), ...broke }] : []),
+      ...(volunteer.length && !declined.has('доброволец') ? [{ id: 'доброволец', label: 'уйти добровольцем на «Фронт» вместо хода' }] : []),
       ...(sellable(g, p).length ? [{ id: 'скупка', label: 'продать вещь в скупку', note: 'бесплатно, ход не тратится' }] : []),
       ...(anytimePlays(g, p).length ? [{ id: 'сыграть', label: 'сыграть карту (козырь, вещь, знакомый)', note: 'ход не тратится' }] : []),
       ...(segName(p) === 'Древность' ? [{ id: 'сиделка', label: p.rules['сиделка постоянно'] ? 'сиделка: сейчас постоянно — переключить на «сам»' : 'сиделка: сейчас «сам» — нанять постоянно', note: 'ход не тратится' }] : []),
@@ -452,11 +459,19 @@ export function* playerTurn(g: G, p: Player): Flow {
         if (p.rules['сиделка постоянно']) delete p.rules['сиделка постоянно']; else p.rules['сиделка постоянно'] = {}
         say(g, p, p.rules['сиделка постоянно'] ? 'сиделка теперь постоянно' : 'теперь справляешься сам')
       }
+      if (how === 'эмиграция') {
+        const report: { stayed?: true } = {}
+        moved = yield* emigrate(g, p, { optional: true, report })
+        if (report.stayed) { declined.add('эмиграция'); how = 'передумал' }
+      }
+      if (how === 'доброволец' && !(yield* volunteerAsk(g, p))) { declined.add('доброволец'); how = 'передумал' }
     }
-    if (how === 'эмиграция' && (yield* emigrate(g, p, { optional: true }))) {
-      // Переезд занял ход: ни движения, ни клетки.
+    if (how === 'эмиграция') {
+      // Переезд занял ход: ни движения, ни клетки. Граница не пустила и пришлось вернуться — ход тоже ушёл на дорогу
+      // (концепция: «эмиграция занимает весь ход вместо движения»; раньше после возврата кубик хода всё равно бросался).
+      if (!moved) say(g, p, 'граница не пустила: ход ушёл на дорогу')
     } else if (how === 'доброволец') {
-      yield* volunteerAsk(g, p)
+      // Ушёл на «Фронт»: этот ход — сборы, без движения.
     } else {
       const steps = rollDie(g, p, t.moveDie, 'ход')
       const wasInst = !!p.inst

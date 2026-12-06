@@ -55,10 +55,13 @@ export function DieChip({ die, value }: { die: number; value: number }) {
 
 // ── Печати-кнопки ────────────────────────────────────────────────────────
 
-/** Печать, которую ставит сам игрок: «Принято» (красная), «Заверено» (синяя круглая), «В архив» (синяя). */
-export function StampButton({ lines, tone = 'red', round, onPress, label }: { lines: string[]; tone?: 'red' | 'blue'; round?: boolean; onPress: () => void; label: string }) {
+/**
+ * Печать, которую ставит сам игрок: «Принято» (красная), «Заверено» (синяя круглая), «В архив» (синяя, одной строкой —
+ * та же печать, что потом ложится на лист; Август, 06.12: «В» над «Архив» резало глаз).
+ */
+export function StampButton({ lines, tone = 'red', round, archive, onPress, label }: { lines: string[]; tone?: 'red' | 'blue'; round?: boolean; archive?: boolean; onPress: () => void; label: string }) {
   return (
-    <button className={`g-stamp-btn ${tone}${round ? ' round' : ''}`} onClick={(ev) => { ev.stopPropagation(); onPress() }} aria-label={label}>
+    <button className={`g-stamp-btn ${tone}${round ? ' round' : ''}${archive ? ' archive' : ''}`} onClick={(ev) => { ev.stopPropagation(); onPress() }} aria-label={label}>
       {lines.map((l, i) => <span key={i}>{l}</span>)}
     </button>
   )
@@ -272,7 +275,7 @@ export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom }: 
       {!mine && <ResultList s={s} events={results} />}
       <p className="mk-tags">{card.tags.join(' ')}</p>
       {card.trace && <p className="mk-tags"><Rich text={card.trace} channel={channel} /></p>}
-      {!mine && !leaving && hideFrom === undefined && <StampButton lines={['В', 'архив']} tone="blue" onPress={leave} label="В архив: убрать карту" />}
+      {!mine && !leaving && hideFrom === undefined && <StampButton lines={['В архив']} tone="blue" archive onPress={leave} label="В архив: убрать карту" />}
     </article>
     </>
   )
@@ -343,7 +346,7 @@ export function NoticeSlip({ s, notice, onClose, hideFrom }: { s: GameState; not
       {art && <img className="g-notice-art" src={artUrl(art)} alt="" />}
       {item && <div className="g-result">{Object.entries(item.src).map(([k, v]) => <p key={k}><b>{k}:</b> <Rich text={v} /></p>)}</div>}
       {!item && <ResultList s={s} events={notice.ids.filter((i) => i < (hideFrom ?? Number.POSITIVE_INFINITY)).map((i) => s.log[i])} />}
-      {!leaving && hideFrom === undefined && <StampButton lines={['В', 'архив']} tone="blue" onPress={leave} label="В архив: убрать окно" />}
+      {!leaving && hideFrom === undefined && <StampButton lines={['В архив']} tone="blue" archive onPress={leave} label="В архив: убрать окно" />}
     </article>
     </>
   )

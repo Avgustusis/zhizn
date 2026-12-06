@@ -29,6 +29,8 @@ export interface EmigrateOptions {
   keepClass?: true
   /** Можно отказаться (решение игрока); иначе — переезд обязателен, если есть куда. */
   optional?: true
+  /** Сюда пишется, что игрок выбрал «остаться» (ход: вернуться к выбору хода, Август 06.12). */
+  report?: { stayed?: true }
 }
 
 // ── Культурная дистанция ────────────────────────────────────────────────
@@ -152,6 +154,13 @@ export function destCard(g: G, p: Player, c: Country, kind: Kind, o: EmigrateOpt
   return lines
 }
 
+/** Самый дешёвый переезд «по своей воле» (цена по позиции страны): не хватает и на него — уехать не на что. */
+export function cheapestMove(g: G, p: Player): number {
+  const price = g.c.tables.emigration.price
+  const list = g.s.world.countries.filter((c) => c.id !== p.country).map((c) => price[c.pos])
+  return list.length ? Math.min(...list) : Number.POSITIVE_INFINITY
+}
+
 /** Переезд по правилам. Возвращает, переехал ли игрок. */
 export function* emigrate(g: G, p: Player, o: EmigrateOptions = {}): Flow<boolean> {
   const t = g.c.tables.emigration
@@ -169,7 +178,7 @@ export function* emigrate(g: G, p: Player, o: EmigrateOptions = {}): Flow<boolea
   // Ни на одну страну не хватает денег — переезд не состоится.
   if (!options.some((x) => !x.off)) { say(g, p, 'уехать не на что'); return false }
   const choice = yield* ask(g, p, 'эмиграция', kind === 'бегство' ? 'Бежать: куда?' : 'Куда уехать?', [...options, ...(o.optional || o.dest === undefined ? [{ id: 'нет', label: 'остаться', ...(draftOutlook(g, p) ? { note: draftOutlook(g, p) } : {}) }] : [])], { force: true })
-  if (choice === 'нет') return false
+  if (choice === 'нет') { if (o.report) o.report.stayed = true; return false }
   const dest = Number(choice)
   const c = g.s.world.countries[dest]
   const ctx = newCtx('правило', { tags: ['#эмиграция'] })

@@ -280,18 +280,20 @@ export function volunteerSides(g: G, p: Player): { side: Side; foreign: boolean 
 }
 
 /** Предложить уйти добровольцем (при объявлении войны и в мировой ход). */
-export function* volunteerAsk(g: G, p: Player): Flow {
+/** Вопрос «уйти добровольцем?». Возвращает, ушёл ли игрок на «Фронт». */
+export function* volunteerAsk(g: G, p: Player): Flow<boolean> {
   const w = g.s.war
   const list = volunteerSides(g, p)
-  if (!w || !list.length) return
+  if (!w || !list.length) return false
   const a = yield* ask(g, p, 'фронт', `Война: ${names(g, w.sides[0])} против ${names(g, w.sides[1])}. Уйти добровольцем?`, [
     ...list.map((x) => ({ id: `сторона ${x.side}`, label: `добровольцем за ${names(g, w.sides[x.side])}`, ...(x.foreign ? { note: 'чужая война: Стаж без пенсии' } : {}) })),
     { id: 'нет', label: 'остаться дома', ...(draftOutlook(g, p) ? { note: draftOutlook(g, p) } : {}) },
   ], { force: true })
-  if (a === 'нет') return
+  if (a === 'нет') return false
   const x = list.find((v) => `сторона ${v.side}` === a)!
   enlist(g, p, w, x.side, x.foreign)
   count(p, 'доброволец')
+  return true
 }
 
 function enlist(g: G, p: Player, w: War, side: Side, foreign = false): void {
