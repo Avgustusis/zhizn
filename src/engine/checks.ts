@@ -2,7 +2,7 @@
 import type { Check, Cond, Node } from '../data/schema.ts'
 import type { PoleTag } from '../data/tables.ts'
 import { CHAR_AXES, CULTURE_AXES } from '../data/schema.ts'
-import { ask, clamp, countryOf, emit, roll3, say, type Flow, type G } from './core.ts'
+import { ask, clamp, countryOf, emit, say, type Flow, type G, checkDice, tapped } from './core.ts'
 import { cond, countryProfile, cultureLean, effStat, isMinority, kindOf, newCtx, pairOf, privilege, profileOf, sexStanding, type Ctx } from './cond.ts'
 import { addParam, count, removeHeld, rollDie } from './change.ts'
 import { run } from './exec.ts'
@@ -230,12 +230,14 @@ export function* runCheck(g: G, p: Player, check: Check, ctx: Ctx, askStat = fal
       if (rollDie(g, p, 6, 'взятка: берут на 2–6') >= 2) { say(g, p, 'взятку взяли'); auto = true } else { say(g, p, 'взятку не взяли'); bribeFail = true }
     }
   }
-  const roll = auto || bribeFail ? { dice: [], sum: 0 } : roll3(g, best.a)
-  const ok = !bribeFail && (auto || roll.sum + value + mod + trump >= best.dc)
-  if (bribeFail) addParam(g, p, 'псих', -1, newCtx('правило'))
   // Поправки по именам — для разбора броска на экране («Коллективизм #община +2», «раса в моде +1»); сумма — mod.
   const parts = [...notes, ...best.s.parts, ...(ctx.penalty ? [`донос ${ctx.penalty > 0 ? '+' : ''}${ctx.penalty}`] : [])]
-  emit(g, { t: 'проверка', p: p.seat, stat, dice: roll.dice, kept: roll.sum, value, mod, trump, dc: best.dc, ok, adv: best.a, ...(auto ? { auto: true as const } : {}), ...(check.what ? { what: check.what } : {}), ...(parts.length ? { parts } : {}) })
+  // Кости: у человека в партии «кости касанием» — сам, до броска экран показывает разбор поправок (Август, 06.12).
+  const roll: { dice: number[]; sum: number; tap?: true } = auto || bribeFail ? { dice: [], sum: 0 }
+    : yield* checkDice(g, p, best.a, { stat, dc: best.dc, value, mod, trump, ...(check.what ? { what: check.what } : {}), ...(parts.length ? { parts } : {}) }, ctx.card)
+  const ok = !bribeFail && (auto || roll.sum + value + mod + trump >= best.dc)
+  if (bribeFail) addParam(g, p, 'псих', -1, newCtx('правило'))
+  emit(g, { t: 'проверка', p: p.seat, stat, dice: roll.dice, kept: roll.sum, value, mod, trump, dc: best.dc, ok, adv: best.a, ...(auto ? { auto: true as const } : {}), ...(check.what ? { what: check.what } : {}), ...(parts.length ? { parts } : {}), ...tapped(roll) })
   if (!ok) ctx.shared.failed = true
   // Поправки «до следующей проверки» сгорают.
   p.mods = p.mods.filter((m) => !(m.until === 'проверка' && modApplies(g, m, ctx)))

@@ -145,7 +145,7 @@ describe('Паспорт (5в-3)', () => {
     expect(d.status).toBe('вид на жительство')
     expect(d.acc).toBeUndefined()
     expect(d.natur).toMatchObject({ own: true, ally: true })
-    naturalize(e.g, p)
+    for (const r = naturalize(e.g, p); !r.next().done;) { /* вопросов нет: союз — без проверки */ }
     expect(p.citizenship).toContain(dest.id)
   })
 

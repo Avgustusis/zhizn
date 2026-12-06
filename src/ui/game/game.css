@@ -229,8 +229,6 @@
 .mk-poly.g-land { animation: g-land .38s cubic-bezier(.3,1.6,.5,1); }
 @keyframes g-spin { 0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(14deg) translateY(-6px); } 50% { transform: rotate(-4deg) translateY(0); } 75% { transform: rotate(-16deg) translateY(-5px); } 100% { transform: rotate(0) translateY(0); } }
 @keyframes g-land { from { transform: scale(1.35) rotate(25deg); } }
-.g-overlay-move { display: flex; align-items: flex-start; justify-content: center; padding-top: 150px; }
-.g-move-panel { width: 240px; }
 .g-move-to { font: 700 17px/1.3 var(--serif); margin: 4px 0 2px; animation: mk-stamp .3s ease-out; }
 /* Отмеченная галочкой графа — чуть темнее, пока не поставлена печать. */
 .g-opt.picked { background: rgba(30,30,36,.05); }
@@ -264,3 +262,56 @@
 .g-alt-off small { font: 11px var(--sans); }
 /* Фотокарточка не тянется по высоте граф справа: под снимком — узкое поле, как у карточки (Август, 06.12: белая бумага снизу). */
 .g-screen .mk-id .mk-photo, .g-setup .mk-id .mk-photo { align-self: flex-start; }
+
+/* ── Этап 5г-3: кости касанием — поле броска внизу, рамка нард, печать «Заверено» ─────── */
+/* Лист броска — внизу экрана, под большой палец; текст карты выше остаётся открытым (Август, 06.12). */
+.g-overlay-roll {
+  display: flex; flex-direction: column; justify-content: flex-end; padding: 10px 8px 12px;
+  background: linear-gradient(180deg, rgba(10,10,14,0) 0, rgba(10,10,14,.12) 30%, rgba(10,10,14,.6) 74%);
+}
+.g-overlay-roll .g-roll { flex: none; width: 100%; max-width: 440px; margin: 0 auto; padding: 10px 14px 12px; animation: g-sheet-up .32s cubic-bezier(.2,.8,.3,1); }
+.g-overlay-roll .g-move-panel { max-width: 300px; }
+@keyframes g-sheet-up { from { transform: translateY(70px); opacity: 0; } }
+.g-roll-form { display: block; margin: 0 0 2px; }
+.g-roll h2 { margin: 2px 0 6px; }
+.g-roll .mk-mods { font-size: 13px; }
+.g-roll .mk-mods td { padding: 2px 0; }
+.g-roll-out { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.g-roll-out .mk-stamp-ok.big { margin: 0 0 0 6px; flex: none; }
+.g-roll-out .mk-main { flex: 1; }
+.g-move-to { margin: 6px 0 2px; }
+
+/* Поле в рамке, как доска нард: дерево, сукно, клинья по краям, планка посередине. */
+.g-tray {
+  margin: 8px 0 6px; padding: 7px; border-radius: 9px;
+  background: linear-gradient(135deg, #8a5a2b, #5f3a1a 45%, #7b4e25 70%, #4e2f14);
+  box-shadow: 0 2px 0 #2e1b0b, 0 6px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,230,190,.35);
+}
+.g-tray-felt {
+  position: relative; display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 100px; padding: 16px 10px; border-radius: 4px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='30'%3E%3Cpath d='M0 0L12 30L24 0Z' fill='%23efe3c8' fill-opacity='.26'/%3E%3Cpath d='M24 0L36 30L48 0Z' fill='%23a33a2c' fill-opacity='.5'/%3E%3C/svg%3E") top left / 48px 30px repeat-x,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='30'%3E%3Cpath d='M0 30L12 0L24 30Z' fill='%23a33a2c' fill-opacity='.5'/%3E%3Cpath d='M24 30L36 0L48 30Z' fill='%23efe3c8' fill-opacity='.26'/%3E%3C/svg%3E") bottom left / 48px 30px repeat-x,
+    radial-gradient(ellipse at 50% 45%, #3f6e49, #24452e 78%);
+  box-shadow: inset 0 0 0 2px #2b1a0c, inset 0 4px 16px rgba(0,0,0,.55);
+}
+.g-tray-felt::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 6px; transform: translateX(-50%); background: linear-gradient(90deg, #4e2f14, #8a5a2b, #4e2f14); opacity: .55; }
+.g-tray-felt > * { position: relative; }
+.g-tray-felt .mk-poly { filter: drop-shadow(0 4px 0 rgba(0,0,0,.42)) drop-shadow(0 7px 7px rgba(0,0,0,.3)); }
+
+/* Печать «Заверено»: круглая синяя, по кольцу — «Бюро переписи · бросок заверен», в середине — лента. */
+.g-tray-stamp { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 2px 0 0; min-height: 34px; }
+.g-seal-btn {
+  width: 112px; height: 112px; padding: 0; border: none; background: none; cursor: pointer; transform: rotate(-9deg);
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,.25)); animation: g-seal-ready .28s ease-out; -webkit-tap-highlight-color: transparent;
+}
+.g-seal-btn:active { transform: rotate(-9deg) scale(.9); }
+@keyframes g-seal-ready { from { transform: rotate(-9deg) translateY(14px); opacity: 0; } }
+.g-seal-svg { width: 100%; height: 100%; display: block; }
+.g-seal-svg .g-seal-o { fill: rgba(243,239,230,.96); stroke: var(--blue); stroke-width: 4.5; }
+.g-seal-svg .g-seal-i { fill: none; stroke: var(--blue); stroke-width: 1.4; }
+.g-seal-svg .g-seal-ring { font: 700 9.5px var(--mono); fill: var(--blue); letter-spacing: .06em; }
+.g-seal-svg .g-seal-band { fill: rgba(243,239,230,.98); stroke: var(--blue); stroke-width: 2.4; }
+.g-seal-svg .g-seal-word { font: 700 13.5px var(--mono); fill: var(--blue); letter-spacing: .06em; }
+.g-sealed { display: inline-block; margin-top: 4px; font: 700 14px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--blue); border: 3px double var(--blue); border-radius: 4px; padding: 4px 10px; transform: rotate(-6deg); animation: mk-stamp .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .g-overlay-roll .g-roll, .g-seal-btn { animation-duration: .01s !important; } }

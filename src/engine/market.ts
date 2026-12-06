@@ -4,7 +4,7 @@
  * Сами действия и их цены — данные: src/data/market.ts.
  */
 import { CHAR_AXES, charAxisName } from '../data/schema.ts'
-import { ask, countryOf, die, emit, roll3, say, segName, shuffle, step, type Flow, type G } from './core.ts'
+import { ask, countryOf, die, emit, say, segName, shuffle, step, type Flow, type G, checkDice, tapped } from './core.ts'
 import { charAxisOf, cultureAxisOf, has, isMinority, kindOf, newCtx, pairOf, type Ctx } from './cond.ts'
 import { addParam, charStep, count, enterInst, gainItem, removeHeld, rollDie, setClass, visit, wed } from './change.ts'
 import { run } from './exec.ts'
@@ -115,7 +115,7 @@ export function* work(g: G, p: Player, kind: string): Flow {
   }
   if (kind === 'подработка' || weak) {
     addParam(g, p, 'возм', Math.ceil(D / 2) + (kind === 'подработка' && has(g, p, 'Швейная машинка') ? 1 : 0), ctx)
-    if (kind === 'подработка') legalize(g, p)
+    if (kind === 'подработка') yield* legalize(g, p)
     if (rollDie(g, p, 6, 'износ') <= 4) hit(g, p, p.phys >= p.psy ? 'физ' : 'псих', 1, ctx)
     if (kind === 'работа') say(g, p, 'психика на исходе: работа приносит только доход подработки')
     return
@@ -394,9 +394,9 @@ export function* matchmaking(g: G, p: Player, ctx: Ctx): Flow<boolean> {
   const t = g.c.tables.matchmaking
   const m = matchMods(g, p)
   addParam(g, p, 'возм', -t.price, ctx)
-  const roll = roll3(g)
+  const roll = yield* checkDice(g, p, 0, { stat: 'Харизма', dc: t.dc, value: p.coh, mod: m.total, what: 'сватовство: 3d6 + Сплочённость' })
   const ok = roll.sum + p.coh + m.total >= t.dc
-  emit(g, { t: 'проверка', p: p.seat, stat: 'Харизма', dice: roll.dice, kept: roll.sum, value: p.coh, mod: m.total, trump: 0, dc: t.dc, ok, adv: 0, what: 'сватовство: 3d6 + Сплочённость' })
+  emit(g, { t: 'проверка', p: p.seat, stat: 'Харизма', dice: roll.dice, kept: roll.sum, value: p.coh, mod: m.total, trump: 0, dc: t.dc, ok, adv: 0, what: 'сватовство: 3d6 + Сплочённость', ...tapped(roll) })
   if (!ok) { say(g, p, 'не сошлись'); addParam(g, p, 'псих', t.failPsy, ctx); count(p, 'сватовство не удалось'); return false }
   const h = yield* gainItem(g, p, 'Партнёр')
   if (h?.person) { h.person.cls = p.familyCls; say(g, p, `партнёр из класса семьи — ${p.familyCls}`) }

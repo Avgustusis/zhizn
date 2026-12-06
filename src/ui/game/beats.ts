@@ -104,10 +104,14 @@ export function firstBeat(v: View): 'move' | 'roll' | 'notice' | 'card' | null {
   return v.roll ? 'roll' : null
 }
 
-/** Вопрос, который сейчас можно показать: его нет, пока на столе непрочитанное (карта без этого вопроса, окно, бросок). */
-export function askNow(v: View, req: Request | null, isCard: (id: string) => boolean = () => true): 'card' | 'form' | 'bar' | null {
+/**
+ * Вопрос, который сейчас можно показать: его нет, пока на столе непрочитанное (окно, бросок). Вопрос «бросок» (кости
+ * касанием, 06.12) — поле броска поверх стола или карты, к которой он относится.
+ */
+export function askNow(v: View, req: Request | null, isCard: (id: string) => boolean = () => true): 'card' | 'form' | 'bar' | 'roll' | null {
   if (!req) return null
   if (v.roll || v.notice || v.move) return null
+  if (req.type === 'бросок') return 'roll'
   // Вопрос этой карты (выбор, козырь, характеристика) — на листе карты; любой другой ждёт, пока карту закроют.
   if (v.card) return req.card === v.card.ev.id ? 'card' : null
   // Вопрос по карте, которую вытянул не этот игрок (карты «Мира», «Смуты» — общие): тоже листом карты.

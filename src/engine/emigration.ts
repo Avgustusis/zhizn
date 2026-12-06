@@ -4,7 +4,7 @@
  * «Без документов»: высылка и легализация.
  */
 import { CULTURE_AXES } from '../data/schema.ts'
-import { ask, clamp, countryOf, emit, roll3, say, step, type Flow, type G } from './core.ts'
+import { ask, clamp, countryOf, emit, say, step, type Flow, type G, checkDice, tapped } from './core.ts'
 import { has, held, kindOf, newCtx, relation } from './cond.ts'
 import { chance } from './checks.ts'
 import { mentorStart, onArrive } from './items.ts'
@@ -185,9 +185,10 @@ export function* emigrate(g: G, p: Player, o: EmigrateOptions = {}): Flow<boolea
   let legal = true
   if (kind === 'бегство') {
     // Бегство: без цены и без проверки границы; 🎲 Ловкость 15, провал — −3 физ. и половина Возможностей в дороге.
-    const roll = roll3(g, p.predisp === t.flight.stat ? 1 : 0)
+    const adv = p.predisp === t.flight.stat ? 1 : 0
+    const roll = yield* checkDice(g, p, adv, { stat: t.flight.stat, dc: t.flight.dc, value: p.stats[t.flight.stat], what: 'бегство' })
     const ok = roll.sum + p.stats[t.flight.stat] >= t.flight.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: t.flight.stat, dice: roll.dice, kept: roll.sum, value: p.stats[t.flight.stat], mod: 0, trump: 0, dc: t.flight.dc, ok, adv: p.predisp === t.flight.stat ? 1 : 0, what: 'бегство' })
+    emit(g, { t: 'проверка', p: p.seat, stat: t.flight.stat, dice: roll.dice, kept: roll.sum, value: p.stats[t.flight.stat], mod: 0, trump: 0, dc: t.flight.dc, ok, adv, what: 'бегство', ...tapped(roll) })
     if (!ok) { addParam(g, p, 'физ', t.flight.phys, ctx); if (p.vozm > 0) addParam(g, p, 'возм', -Math.ceil(p.vozm / 2), ctx) }
     count(p, 'бегство')
   } else {
@@ -206,9 +207,9 @@ export function* emigrate(g: G, p: Player, o: EmigrateOptions = {}): Flow<boolea
     } else if (!o.noCheck && !citizen) {
       // «Земляк за границей», «Дальний родственник»: +2 к броску (сверх потолка поправок).
       const mod = borderMod(g, p, c, !!o.invite) + (yield* borderHelp(g, p))
-      const roll = roll3(g)
+      const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.border.dc, value: 0, mod, what: 'граница: 3d6' })
       const ok = roll.sum + mod >= t.border.dc
-      emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: 0, mod, trump: 0, dc: t.border.dc, ok, adv: 0, what: 'граница: 3d6' })
+      emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: 0, mod, trump: 0, dc: t.border.dc, ok, adv: 0, what: 'граница: 3d6', ...tapped(roll) })
       if (!ok) {
         const a = yield* ask(g, p, 'эмиграция', 'Граница не пропустила. Вернуться ни с чем или въехать нелегально?', [
           { id: 'назад', label: 'вернуться (цена потеряна)' }, { id: 'нелегально', label: 'въехать нелегально: «Без документов»' },
@@ -255,9 +256,10 @@ export function* arrive(g: G, p: Player, dest: number, legal: boolean, kind: Kin
         if (a === 'мафия') addParam(g, p, 'Положение', -1, ctx)
         else setClass(g, p, 'Народ')
       } else if (p.cls === 'Интеллигенция' && has(g, p, 'Диплом')) {
-        const roll = roll3(g, p.predisp === 'Интеллект' ? 1 : 0)
+        const adv = p.predisp === 'Интеллект' ? 1 : 0
+        const roll = yield* checkDice(g, p, adv, { stat: 'Интеллект', dc: t.diplomaDc, value: p.stats['Интеллект'], what: 'признание диплома' })
         const ok = roll.sum + p.stats['Интеллект'] >= t.diplomaDc
-        emit(g, { t: 'проверка', p: p.seat, stat: 'Интеллект', dice: roll.dice, kept: roll.sum, value: p.stats['Интеллект'], mod: 0, trump: 0, dc: t.diplomaDc, ok, adv: p.predisp === 'Интеллект' ? 1 : 0, what: 'признание диплома' })
+        emit(g, { t: 'проверка', p: p.seat, stat: 'Интеллект', dice: roll.dice, kept: roll.sum, value: p.stats['Интеллект'], mod: 0, trump: 0, dc: t.diplomaDc, ok, adv, what: 'признание диплома', ...tapped(roll) })
         if (!ok) setClass(g, p, 'Народ')
       } else setClass(g, p, 'Народ')
     }
@@ -329,10 +331,10 @@ export function* acculturate(g: G, p: Player): Flow {
     const pen = p.counters['штраф дистанции'] ?? 0
     const adv = p.seg < ['Детство', 'Юность', 'Молодость', 'Зрелость'].indexOf(t.acc.before) ? 1 : 0
     const mod = step(g.c.tables.statMod, p.stats['Интеллект'])
-    const roll = roll3(g, adv)
     const dc = t.acc.base + pen
+    const roll = yield* checkDice(g, p, adv, { stat: 'Интеллект', dc, value: 0, mod, what: 'аккультурация' })
     const ok = roll.sum + mod >= dc
-    emit(g, { t: 'проверка', p: p.seat, stat: 'Интеллект', dice: roll.dice, kept: roll.sum, value: 0, mod, trump: 0, dc, ok, adv, what: 'аккультурация' })
+    emit(g, { t: 'проверка', p: p.seat, stat: 'Интеллект', dice: roll.dice, kept: roll.sum, value: 0, mod, trump: 0, dc, ok, adv, what: 'аккультурация', ...tapped(roll) })
     if (ok) {
       p.counters['аккультурация'] = stepNow + 1
       p.counters['аккультурация (максимум за жизнь)'] = Math.max(p.counters['аккультурация (максимум за жизнь)'] ?? 0, stepNow + 1)
@@ -366,16 +368,19 @@ function* bicultural(g: G, p: Player, other: Culture): Flow {
   say(g, p, `бикультурность: своя и ${other}`)
 }
 
-/** Натурализация: шаг 2+ и Стаж 5 в стране → 🎲 Смекалка 12 (союзная страна — без проверки). */
-export function naturalize(g: G, p: Player): void {
+/** Натурализация: шаг 2+ и Стаж 5 в стране → 🎲 Смекалка 12 (союзная страна — без проверки; супруг(а) +2). */
+export function* naturalize(g: G, p: Player): Flow {
   const t = g.c.tables.emigration
   if (p.citizenship.includes(p.country) || has(g, p, 'Без документов')) return
   if (accStep(g, p) < t.naturalize.step || (p.counters['Стаж здесь'] ?? 0) < t.naturalize.stazh) return
   let ok = relation(g, p.birthCountry, p.country) === 'союз'
   if (!ok) {
-    const roll = roll3(g)
-    ok = roll.sum + p.stats['Смекалка'] + (p.items.some((h) => h.spouse) ? 2 : 0) >= t.naturalize.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod: 0, trump: 0, dc: t.naturalize.dc, ok, adv: 0, what: 'натурализация' })
+    // Супруг(а) +2 — в поправках разбора (раньше прибавлялось молча, и итог на экране не сходился).
+    const mod = p.items.some((h) => h.spouse) ? 2 : 0
+    const parts = mod ? ['супруг(а) +2'] : []
+    const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.naturalize.dc, value: p.stats['Смекалка'], mod, what: 'натурализация', ...(parts.length ? { parts } : {}) })
+    ok = roll.sum + p.stats['Смекалка'] + mod >= t.naturalize.dc
+    emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod, trump: 0, dc: t.naturalize.dc, ok, adv: 0, what: 'натурализация', ...(parts.length ? { parts } : {}), ...tapped(roll) })
   }
   if (!ok) return
   if (t.singleCitizenship.includes(countryOf(g, p).ideology)) p.citizenship = []
@@ -390,16 +395,16 @@ export function naturalize(g: G, p: Player): void {
  * Двойное — только если его допускают обе страны (соавтор, 26.11): запрет новой страны (отказаться) или страны рождения
  * (лишает сама) — гражданство рождения теряется.
  */
-export function grewUpCitizen(g: G, p: Player): void {
+export function* grewUpCitizen(g: G, p: Player): Flow {
   const t = g.c.tables.emigration
   if (p.citizenship.includes(p.country) || has(g, p, 'Без документов')) return
   const c = countryOf(g, p)
   const ethno = g.s.world.cultures[c.mainCultures[0]][CULTURE_AXES.findIndex(([a]) => a === 'Этноцентризм')] === -2
   let ok = !ethno || accStep(g, p) >= t.grewUp.step || relation(g, p.birthCountry, p.country) === 'союз'
   if (!ok) {
-    const roll = roll3(g)
+    const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.grewUp.dc, value: p.stats['Смекалка'], what: 'гражданство выросшего (сильный Этноцентризм)' })
     ok = roll.sum + p.stats['Смекалка'] >= t.grewUp.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod: 0, trump: 0, dc: t.grewUp.dc, ok, adv: 0, what: 'гражданство выросшего (сильный Этноцентризм)' })
+    emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod: 0, trump: 0, dc: t.grewUp.dc, ok, adv: 0, what: 'гражданство выросшего (сильный Этноцентризм)', ...tapped(roll) })
   }
   if (!ok) { say(g, p, `сильный Этноцентризм: выросшему здесь гражданства не дали — натурализация по взрослым правилам`); return }
   const birth = g.s.world.countries[p.birthCountry]
@@ -424,14 +429,14 @@ export function* deportRisk(g: G, p: Player): Flow {
 }
 
 /** Легализация: каждые 3 хода Подработки без документов — 🎲 Смекалка 15. */
-export function legalize(g: G, p: Player): void {
+export function* legalize(g: G, p: Player): Flow {
   const t = g.c.tables.emigration
   if (!has(g, p, 'Без документов')) return
   p.counters['подработка без документов'] = (p.counters['подработка без документов'] ?? 0) + 1
   if (p.counters['подработка без документов'] % t.legalizeTurns) return
-  const roll = roll3(g)
+  const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.legalizeDc, value: p.stats['Смекалка'], what: 'легализация' })
   const ok = roll.sum + p.stats['Смекалка'] >= t.legalizeDc
-  emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod: 0, trump: 0, dc: t.legalizeDc, ok, adv: 0, what: 'легализация' })
+  emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod: 0, trump: 0, dc: t.legalizeDc, ok, adv: 0, what: 'легализация', ...tapped(roll) })
   if (ok) for (const h of held(g, p, 'Без документов')) removeHeld(g, p, h)
 }
 

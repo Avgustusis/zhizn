@@ -1,8 +1,8 @@
 /**
  * Листы поверх стола (этап 5б-3, 5в-2): карта события, бросок с разбором поправок, бланк вопроса, окно «что вышло», меню отладки.
  * Карта въезжает слева листом в краске колоды и уходит вправо печатью «В архив»; варианты — графы бланка словами карты:
- * галочка только отмечает, ответ — печатью «Принято» (её ставит сам игрок). Кости крутятся, пока игрок не заверит каждую
- * печатью «Заверено» — значение уже решено движком, игрок решает, сколько длится бросок (Август, 04.12).
+ * галочка только отмечает, ответ — печатью «Принято» (её ставит сам игрок). Кости касанием (Август, 06.12): грани бегут
+ * по случайным последовательностям, значение — та грань, что видна в миг печати «Заверено»; поле броска — внизу, в рамке нард.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { renderNodes } from '../../data/render.ts'
@@ -15,6 +15,7 @@ import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase
 import { useChoice } from './choice.ts'
 import { buildingArt, meetingOf, noteWithoutCost } from './city.ts'
 import { lastMove, parsePart, type CardEv, type CellEv, type CheckEv, type MoveEv, type Notice } from './beats.ts'
+import { faceAt, newSpinner } from './dice.ts'
 import { actionById, cardById, content, signed, splitName } from './content.ts'
 import { CostChips } from './Slots.tsx'
 
@@ -26,26 +27,30 @@ export const SHOWN_OFF = /убеждений|Банк не верит|креди
 // ── Кости ────────────────────────────────────────────────────────────────
 
 /** Кость с цифрой: D6 — квадрат, D4 — треугольник, D8 — ромб, D10 — «воздушный змей» (как в макете 5а). */
-export function Die({ die, value, dim, size = 56, spin }: { die: number; value: number; dim?: boolean; size?: number; spin?: boolean }) {
-  // Пока кость крутится — мелькают случайные грани; остановилась — значение движка.
-  const [face, setFace] = useState(() => 1 + Math.floor(Math.random() * die))
-  useEffect(() => {
-    if (!spin) return
-    const t = window.setInterval(() => setFace(1 + Math.floor(Math.random() * die)), 85)
-    return () => window.clearInterval(t)
-  }, [spin, die])
-  const shown = spin ? face : value
+function DieFace({ die, shown, size = 56, cls = '', label }: { die: number; shown: number; size?: number; cls?: string; label: string }) {
   const shape = die === 4 ? <polygon points="30,4 56,52 4,52" className="body" />
     : die === 8 ? <polygon points="30,2 58,30 30,58 2,30" className="body" />
     : die === 10 ? <><polygon points="30,2 56,24 30,58 4,24" className="body" /><path d="M4,24 L30,34 L56,24 M30,34 L30,58" className="facet" /></>
     : <rect x="6" y="6" width="48" height="48" rx="8" className="body" />
   const y = die === 4 ? 44 : die === 10 ? 25 : 37
   return (
-    <svg className={'mk-poly' + (dim ? ' g-dim' : '') + (spin === undefined ? '' : spin ? ' g-spin' : ' g-land')} viewBox="0 0 60 60" width={size} height={size} aria-label={spin ? `D${die}: крутится` : `D${die}: ${value}`}>
+    <svg className={'mk-poly' + cls} viewBox="0 0 60 60" width={size} height={size} aria-label={label}>
       {shape}
       <text x="30" y={y} textAnchor="middle">{shown}</text>
     </svg>
   )
+}
+
+/** Кость, чьё значение уже решено (старые сохранения, «Ход за ИИ»): пока крутится — мелькают случайные грани. */
+export function Die({ die, value, dim, size = 56, spin }: { die: number; value: number; dim?: boolean; size?: number; spin?: boolean }) {
+  const [face, setFace] = useState(() => 1 + Math.floor(Math.random() * die))
+  useEffect(() => {
+    if (!spin) return
+    const t = window.setInterval(() => setFace(1 + Math.floor(Math.random() * die)), 85)
+    return () => window.clearInterval(t)
+  }, [spin, die])
+  const cls = (dim ? ' g-dim' : '') + (spin === undefined ? '' : spin ? ' g-spin' : ' g-land')
+  return <DieFace die={die} shown={spin ? face : value} size={size} cls={cls} label={spin ? `D${die}: крутится` : `D${die}: ${value}`} />
 }
 
 /** Маленькая кость в строке: «[D6 4]». */
@@ -56,13 +61,35 @@ export function DieChip({ die, value }: { die: number; value: number }) {
 // ── Печати-кнопки ────────────────────────────────────────────────────────
 
 /**
- * Печать, которую ставит сам игрок: «Принято» (красная), «Заверено» (синяя круглая), «В архив» (синяя, одной строкой —
- * та же печать, что потом ложится на лист; Август, 06.12: «В» над «Архив» резало глаз).
+ * Печать, которую ставит сам игрок: «Принято» (красная), «В архив» (синяя, одной строкой — та же печать, что потом
+ * ложится на лист; Август, 06.12: «В» над «Архив» резало глаз). Круглая «Заверено» у костей — SealButton.
  */
 export function StampButton({ lines, tone = 'red', round, archive, onPress, label }: { lines: string[]; tone?: 'red' | 'blue'; round?: boolean; archive?: boolean; onPress: () => void; label: string }) {
   return (
     <button className={`g-stamp-btn ${tone}${round ? ' round' : ''}${archive ? ' archive' : ''}`} onClick={(ev) => { ev.stopPropagation(); onPress() }} aria-label={label}>
       {lines.map((l, i) => <span key={i}>{l}</span>)}
+    </button>
+  )
+}
+
+/** Круглая синяя печать «Заверено» (Август, 06.12: «сделай печать красивее»): по кольцу — «Бюро переписи · бросок заверен», в середине — лента со словом. */
+function SealButton({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <button className="g-seal-btn" onClick={(ev) => { ev.stopPropagation(); onPress() }} aria-label={label}>
+      <svg className="g-seal-svg" viewBox="0 0 120 120" aria-hidden>
+        {/* Надписи по кольцу — дугами сверху и снизу, обе читаются прямо; лента их не закрывает. */}
+        <defs>
+          <path id="g-seal-top" d="M22.6,38.6 A43,43 0 0,1 97.4,38.6" />
+          <path id="g-seal-bottom" d="M19.4,79.8 A46,46 0 0,0 100.6,79.8" />
+        </defs>
+        <circle cx="60" cy="60" r="56" className="g-seal-o" />
+        <circle cx="60" cy="60" r="50.5" className="g-seal-i" />
+        <circle cx="60" cy="60" r="34.5" className="g-seal-i" />
+        <text className="g-seal-ring"><textPath href="#g-seal-top" startOffset="50%" textAnchor="middle">БЮРО ПЕРЕПИСИ</textPath></text>
+        <text className="g-seal-ring"><textPath href="#g-seal-bottom" startOffset="50%" textAnchor="middle">БРОСОК ЗАВЕРЕН</textPath></text>
+        <rect x="5" y="47.5" width="110" height="25" rx="2" className="g-seal-band" />
+        <text x="60" y="65.5" textAnchor="middle" className="g-seal-word">★ ЗАВЕРЕНО ★</text>
+      </svg>
     </button>
   )
 }
@@ -78,7 +105,12 @@ function useLeave(onDone: () => void): [boolean, () => void] {
   return [leaving, leave]
 }
 
-/** Кости броска: крутятся, каждое нажатие печати «Заверено» останавливает следующую. */
+/** Поле броска — в рамке, как доска нард (Август, 06.12): дерево, сукно, клинья по краям; кости — на сукне. */
+function Board({ children }: { children: ReactNode }) {
+  return <div className="g-tray"><div className="g-tray-felt">{children}</div></div>
+}
+
+/** Кости, чьё значение уже решено (старые сохранения): крутятся, каждое нажатие печати «Заверено» останавливает следующую. */
 function DiceTray({ dice, dropped = -1, onAll, size }: { dice: { die: number; value: number }[]; dropped?: number; onAll: () => void; size?: number }) {
   const [stopped, setStopped] = useState(0)
   const all = stopped >= dice.length
@@ -89,10 +121,10 @@ function DiceTray({ dice, dropped = -1, onAll, size }: { dice: { die: number; va
   }
   return (
     <>
-      <div className="mk-dice">{dice.map((d, i) => <Die key={i} die={d.die} value={d.value} dim={all && i === dropped} spin={i >= stopped} size={size} />)}</div>
+      <Board>{dice.map((d, i) => <Die key={i} die={d.die} value={d.value} dim={all && i === dropped} spin={i >= stopped} size={size} />)}</Board>
       {!all && (
         <div className="g-tray-stamp">
-          <StampButton lines={['Заве-', 'рено']} tone="blue" round onPress={stop} label={dice.length > 1 ? `Заверить кость ${stopped + 1} из ${dice.length}` : 'Заверить бросок'} />
+          <SealButton onPress={stop} label={dice.length > 1 ? `Заверить кость ${stopped + 1} из ${dice.length}` : 'Заверить бросок'} />
           {dice.length > 1 && <small>{stopped + 1} из {dice.length}</small>}
         </div>
       )}
@@ -100,9 +132,51 @@ function DiceTray({ dice, dropped = -1, onAll, size }: { dice: { die: number; va
   )
 }
 
-/** Бросок хода: кость крутится до печати, потом — куда пришёл; дальше сам через миг (или касанием). */
+/**
+ * Кости касанием (Август, 06.12): грани бегут по случайным последовательностям (dice.ts), каждое касание печати
+ * «Заверено» останавливает следующую кость на той грани, что видна в этот миг. Остановлены все — onDone(грани).
+ */
+function TapTray({ sides, onDone, size }: { sides: number[]; onDone: (faces: number[]) => void; size?: number }) {
+  const [spin] = useState(() => sides.map((n) => newSpinner(n)))
+  const [t0] = useState(() => performance.now())
+  const [now, setNow] = useState(0)
+  const [faces, setFaces] = useState<number[]>([])
+  const done = faces.length >= sides.length
+  const finish = useRef(onDone)
+  useEffect(() => { finish.current = onDone })
+  useEffect(() => {
+    // Все кости легли — короткая пауза на «падение», потом ответ движку.
+    if (done) { const t = window.setTimeout(() => finish.current(faces), 450); return () => window.clearTimeout(t) }
+    let raf = 0
+    const tick = () => { setNow(performance.now() - t0); raf = requestAnimationFrame(tick) }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [done, faces, t0])
+  // Значение — та грань, что на экране в миг касания.
+  const stop = () => { if (!done) setFaces([...faces, faceAt(spin[faces.length], now)]) }
+  return (
+    <>
+      <Board>
+        {sides.map((n, i) => {
+          const landed = i < faces.length
+          const shown = landed ? faces[i] : faceAt(spin[i], now)
+          return <DieFace key={i} die={n} shown={shown} size={size} cls={landed ? ' g-land' : ' g-spin'} label={landed ? `D${n}: ${shown}` : `D${n}: крутится`} />
+        })}
+      </Board>
+      <div className="g-tray-stamp">
+        {!done && <SealButton onPress={stop} label={sides.length > 1 ? `Заверить кость ${faces.length + 1} из ${sides.length}` : 'Заверить бросок'} />}
+        {!done && sides.length > 1 && <small>{faces.length + 1} из {sides.length}</small>}
+        {done && <span className="g-sealed">Заверено</span>}
+      </div>
+    </>
+  )
+}
+
+const moveWhere = (cell?: CellEv) => (cell ? `${cell.seg}, ${cell.n ? `клетка ${cell.n}` : `клетка «${cell.type === 'класс' ? 'Класс' : cell.type}»`}${cell.n && cell.type ? ` · ${cell.type}` : ''}` : '')
+
+/** Бросок хода: кость крутится до печати, потом — куда пришёл; дальше сам через миг (или касанием). Брошен касанием — сразу итог. */
 export function MovePanel({ ev, cell, onNext }: { ev: MoveEv; cell?: CellEv; onNext: () => void }) {
-  const [shown, setShown] = useState(false)
+  const [shown, setShown] = useState(!!ev.tap)
   const next = useRef(onNext)
   useEffect(() => { next.current = onNext })
   useEffect(() => {
@@ -110,12 +184,12 @@ export function MovePanel({ ev, cell, onNext }: { ev: MoveEv; cell?: CellEv; onN
     const t = window.setTimeout(() => next.current(), 1400)
     return () => window.clearTimeout(t)
   }, [shown])
-  const where = cell ? `${cell.seg}, ${cell.n ? `клетка ${cell.n}` : `клетка «${cell.type === 'класс' ? 'Класс' : cell.type}»`}${cell.n && cell.type ? ` · ${cell.type}` : ''}` : ''
+  const where = moveWhere(cell)
   return (
-    <div className="g-overlay g-overlay-move" onClick={() => { if (shown) onNext() }}>
+    <div className="g-overlay g-overlay-roll" onClick={() => { if (shown) onNext() }}>
       <div className="mk-roll g-roll g-move-panel">
         <p className="mk-roll-what">Ход · D{ev.die}</p>
-        <DiceTray dice={[{ die: ev.die, value: ev.value }]} onAll={() => setShown(true)} size={84} />
+        {ev.tap ? <Board><Die die={ev.die} value={ev.value} size={84} /></Board> : <DiceTray dice={[{ die: ev.die, value: ev.value }]} onAll={() => setShown(true)} size={84} />}
         {shown && <p className="g-move-to">{where ? `→ ${where}` : `${ev.value} ${ev.value === 1 ? 'шаг' : ev.value < 5 ? 'шага' : 'шагов'}`}</p>}
       </div>
     </div>
@@ -124,41 +198,99 @@ export function MovePanel({ ev, cell, onNext }: { ev: MoveEv; cell?: CellEv; onN
 
 // ── Бросок ───────────────────────────────────────────────────────────────
 
-const ROLL_LABEL = (ev: CheckEv) => {
-  if (ev.what === 'поиск смысла') return { title: 'Поиск смысла', stat: '' }
-  if (ev.what?.startsWith('вход в Древность')) return { title: 'Вход в Древность', stat: 'Физ.' }
-  if (ev.what?.startsWith('сватовство')) return { title: 'Сватовство', stat: 'Сплочённость' }
-  return { title: ev.what ? capital(ev.what) : ev.stat, stat: ev.stat }
+/** Что видно о проверке: заголовок, характеристика, сложность, поправки — из события журнала или из вопроса «бросок». */
+interface Look { title: string; stat: string; dc: number; value: number; mod: number; trump: number; adv: number; parts: [string, number | null][] }
+
+function lookOf(x: { what?: string; stat?: string; dc?: number; value?: number; mod?: number; trump?: number; adv?: number; parts?: string[] }): Look {
+  const what = x.what
+  const base = { dc: x.dc ?? 0, value: x.value ?? 0, mod: x.mod ?? 0, trump: x.trump ?? 0, adv: x.adv ?? 0, parts: (x.parts ?? []).map(parsePart) }
+  if (what === 'поиск смысла') return { ...base, title: 'Поиск смысла', stat: '' }
+  if (what?.startsWith('вход в Древность')) return { ...base, title: 'Вход в Древность', stat: 'Физ.' }
+  if (what?.startsWith('сватовство')) return { ...base, title: 'Сватовство', stat: 'Сплочённость' }
+  return { ...base, title: what ? capital(what) : x.stat ?? 'Проверка', stat: x.stat ?? '' }
 }
 
-/** Бросок 3D6 посреди стола: кости цифрами, под ними разбор поправок по строкам, итог и штамп. */
-export function RollPanel({ ev, onNext }: { ev: CheckEv; onNext: () => void }) {
-  const { title, stat } = ROLL_LABEL(ev)
-  const dropped = ev.adv > 0 ? ev.dice.indexOf(Math.min(...ev.dice)) : ev.adv < 0 ? ev.dice.indexOf(Math.max(...ev.dice)) : -1
-  const parts = (ev.parts ?? []).map(parsePart)
-  const numeric = parts.filter(([, n]) => n !== null).reduce((a, [, n]) => a + (n ?? 0), 0)
-  const total = ev.kept + ev.value + ev.mod + ev.trump
-  // Сначала видно, что нужно и какие поправки; кубики и итог — когда все кости заверены.
-  const [shown, setShown] = useState(false)
+const ROLL_LABEL = (ev: CheckEv) => { const l = lookOf(ev); return { title: l.title, stat: l.stat } }
+
+/** Шапка броска: что проверяют и сколько нужно. */
+function RollHead({ look, stat }: { look: Look; stat?: string }) {
   return (
-    <div className="g-overlay"><div className="mk-roll g-roll">
-      <p className="mk-roll-what">{title !== ev.stat ? title : 'Проверка'}</p>
-      <h2>🎲 {stat ? `${stat}, нужно ${ev.dc}` : `Нужно ${ev.dc}`}</h2>
-      <DiceTray dice={ev.dice.map((d) => ({ die: 6, value: d }))} dropped={dropped} onAll={() => setShown(true)} />
-      {ev.adv !== 0 && <p className="g-small">{ev.adv > 0 ? 'С преимуществом: лишняя кость, худшая отброшена' : 'С помехой: лишняя кость, лучшая отброшена'}</p>}
-      <table className="mk-mods">
-        <tbody>
-          <tr><td>Кубики 3D6</td><td>{shown ? ev.kept : '?'}</td></tr>
-          {stat && ev.value !== 0 && <tr><td>{stat}</td><td>{signed(ev.value)}</td></tr>}
-          {parts.map(([w, n], i) => <tr key={i}><td>{capital(w)}</td><td className={n !== null && n < 0 ? 'neg' : ''}>{n === null ? '' : signed(n)}</td></tr>)}
-          {parts.length === 0 && ev.mod !== 0 && <tr><td>Поправки</td><td className={ev.mod < 0 ? 'neg' : ''}>{signed(ev.mod)}</td></tr>}
-          {parts.length > 0 && numeric !== ev.mod && <tr><td>Потолок поправок ±3</td><td>{signed(ev.mod - numeric)}</td></tr>}
-          {ev.trump !== 0 && <tr><td>Козырь</td><td>{signed(ev.trump)}</td></tr>}
-          <tr className="sum"><td>Итог</td><td>{shown ? total : '?'}</td></tr>
-        </tbody>
-      </table>
-      {shown && <span className={'mk-stamp-ok big' + (ev.ok ? '' : ' g-fail')}>{ev.ok ? 'Успех' : 'Провал'}</span>}
-      {shown && <button className="mk-main" onClick={onNext}>Дальше</button>}
+    <>
+      <p className="mk-form g-roll-form">Протокол броска · форма К-3</p>
+      <p className="mk-roll-what">{look.title !== (stat ?? look.stat) ? look.title : 'Проверка'}</p>
+      <h2>🎲 {look.stat ? `${look.stat}, нужно ${look.dc}` : `Нужно ${look.dc}`}</h2>
+    </>
+  )
+}
+
+/** Разбор поправок: кубики и итог — «?», пока кости не заверены. */
+function RollTable({ look, dice, kept, total }: { look: Look; dice: number; kept?: number; total?: number }) {
+  const numeric = look.parts.filter(([, n]) => n !== null).reduce((a, [, n]) => a + (n ?? 0), 0)
+  return (
+    <table className="mk-mods">
+      <tbody>
+        <tr><td>Кубики {dice > 3 ? '3D6 из 4' : '3D6'}</td><td>{kept ?? '?'}</td></tr>
+        {look.stat && look.value !== 0 && <tr><td>{look.stat}</td><td>{signed(look.value)}</td></tr>}
+        {look.parts.map(([w, n], i) => <tr key={i}><td>{capital(w)}</td><td className={n !== null && n < 0 ? 'neg' : ''}>{n === null ? '' : signed(n)}</td></tr>)}
+        {look.parts.length === 0 && look.mod !== 0 && <tr><td>Поправки</td><td className={look.mod < 0 ? 'neg' : ''}>{signed(look.mod)}</td></tr>}
+        {look.parts.length > 0 && numeric !== look.mod && <tr><td>Потолок поправок ±3</td><td>{signed(look.mod - numeric)}</td></tr>}
+        {look.trump !== 0 && <tr><td>Козырь</td><td>{signed(look.trump)}</td></tr>}
+        <tr className="sum"><td>Итог</td><td>{total ?? '?'}</td></tr>
+      </tbody>
+    </table>
+  )
+}
+
+const ADV_NOTE = (adv: number) => (adv > 0 ? 'С преимуществом: лишняя кость, худшая отброшена' : 'С помехой: лишняя кость, лучшая отброшена')
+
+/**
+ * Бросок проверки внизу экрана, под большой палец (Август, 06.12): сверху разбор поправок, ниже — поле в рамке нард,
+ * под ним печать. Брошен касанием (ev.tap) — кости уже лежат, сразу итог; иначе крутятся до печатей.
+ */
+export function RollPanel({ ev, onNext }: { ev: CheckEv; onNext: () => void }) {
+  const look = lookOf(ev)
+  const dropped = ev.adv > 0 ? ev.dice.indexOf(Math.min(...ev.dice)) : ev.adv < 0 ? ev.dice.indexOf(Math.max(...ev.dice)) : -1
+  const total = ev.kept + ev.value + ev.mod + ev.trump
+  const [shown, setShown] = useState(!!ev.tap)
+  return (
+    <div className="g-overlay g-overlay-roll"><div className="mk-roll g-roll">
+      <RollHead look={look} stat={ev.stat} />
+      <RollTable look={look} dice={ev.dice.length} kept={shown ? ev.kept : undefined} total={shown ? total : undefined} />
+      {ev.adv !== 0 && <p className="g-small">{ADV_NOTE(ev.adv)}</p>}
+      {ev.tap ? <Board>{ev.dice.map((d, i) => <Die key={i} die={6} value={d} dim={i === dropped} />)}</Board>
+        : <DiceTray dice={ev.dice.map((d) => ({ die: 6, value: d }))} dropped={dropped} onAll={() => setShown(true)} />}
+      {shown && (
+        <div className="g-roll-out">
+          <span className={'mk-stamp-ok big' + (ev.ok ? '' : ' g-fail')}>{ev.ok ? 'Успех' : 'Провал'}</span>
+          <button className="mk-main" onClick={onNext}>Дальше</button>
+        </div>
+      )}
+    </div></div>
+  )
+}
+
+/** Вопрос «бросок» (кости касанием): ход — одна кость; проверка — разбор поправок до броска, кости, печать. */
+export function RollAsk({ req, onAnswer }: { req: Request; onAnswer: (id: string) => void }) {
+  const r = req.roll
+  if (!r) return null
+  const answer = (faces: number[]) => onAnswer(faces.join(','))
+  if (r.kind === 'ход') {
+    return (
+      <div className="g-overlay g-overlay-roll">
+        <div className="mk-roll g-roll g-move-panel">
+          <p className="mk-roll-what">Ход · D{r.dice[0]}</p>
+          <TapTray sides={r.dice} size={84} onDone={answer} />
+        </div>
+      </div>
+    )
+  }
+  const look = lookOf(r)
+  return (
+    <div className="g-overlay g-overlay-roll"><div className="mk-roll g-roll">
+      <RollHead look={look} stat={r.stat} />
+      <RollTable look={look} dice={r.dice.length} />
+      {!!r.adv && <p className="g-small">{ADV_NOTE(r.adv)}</p>}
+      <TapTray sides={r.dice} onDone={answer} />
     </div></div>
   )
 }

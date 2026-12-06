@@ -92,7 +92,7 @@ const RULES: Record<string, Rule> = {
   'долг после краха'(_g, p) { p.rules['долг после краха'] = { arg: String(p.seg) } },
   *'обряд'(g, p) { yield* rite(g, p) },
   'без рынка'(_g, p) { p.rules['без рынка'] = { arg: String(p.turns + 1) } },
-  'поиск смысла'(g, p, arg) { searchNow(g, p, arg === 'преимущество') },
+  *'поиск смысла'(g, p, arg) { yield* searchNow(g, p, arg === 'преимущество') },
   'смысл найден'(g, p) { foundNow(g, p) },
   *'переход в класс партнёра'(g, p) { yield* partnerClass(g, p) },
   *'дело прогорело'(g, p) { yield* burn(g, p) },

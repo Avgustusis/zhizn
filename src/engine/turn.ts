@@ -1,7 +1,7 @@
 /** Ход игрока: движение по полю, клетки и карты, входы в отрезки, институты, слоты действий, конец хода. */
 import type { BoardCell } from '../data/board-schema.ts'
 import { SEGMENTS, type Card } from '../data/schema.ts'
-import { ask, countryOf, emit, rnd, roll3, say, segName, type Flow, type G } from './core.ts'
+import { ask, checkDice, countryOf, emit, rnd, say, segName, tapped, tapRoll, type Flow, type G } from './core.ts'
 import { charLean, cond, has, newCtx, type Ctx } from './cond.ts'
 import { addParam, count, death, enterInst, fire, gainItem, itemsPerSeg, leaveInst, rollDie, runDue, visit, removeHeld, setClass } from './change.ts'
 import { spend, strongIn } from './checks.ts'
@@ -129,9 +129,9 @@ export function* enterSegment(g: G, p: Player): Flow {
     const c = countryOf(g, p)
     const mod = (c.pos === 'ядро' ? a['ядро'] : c.pos === 'периферия' ? a['периферия'] : 0) + (p.vozm >= a.vozmFrom ? a.vozmAdd : 0)
       + (charLean(p, 'Мера') ? a.pole['Мера']! : 0) + (charLean(p, 'Аппетит') ? a.pole['Аппетит']! : 0)
-    const roll = roll3(g)
+    const roll = yield* checkDice(g, p, 0, { stat: 'Выносливость', dc: a.dc, value: p.phys, mod, what: 'вход в Древность: 3d6 + физ.' })
     const ok = roll.sum + p.phys + mod >= a.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: 'Выносливость', dice: roll.dice, kept: roll.sum, value: p.phys, mod, trump: 0, dc: a.dc, ok, adv: 0, what: 'вход в Древность: 3d6 + физ.' })
+    emit(g, { t: 'проверка', p: p.seat, stat: 'Выносливость', dice: roll.dice, kept: roll.sum, value: p.phys, mod, trump: 0, dc: a.dc, ok, adv: 0, what: 'вход в Древность: 3d6 + физ.', ...tapped(roll) })
     if (!ok) { p.seg -= 1; p.cell = cellsOf(g, p.seg).length - 1; return death(g, p, 'возраст') }
     // Сиделка — правило, а не карта: спрашиваем один раз; дальше — переключатель (решено 19.11).
     const tt = t.segments
@@ -164,9 +164,10 @@ export function* enterSegment(g: G, p: Player): Flow {
   // «Старый офицер» — ключ к «Офицерскому званию»: аттестация и без пяти лет Стажа.
   if (seg === 'Зрелость' && p.cls === 'Армия' && has(g, p, 'Присяга') && (p.stazh >= 5 || has(g, p, 'Старый офицер')) && !has(g, p, 'Офицерское звание')) {
     const stat = p.stats['Интеллект'] >= p.stats['Харизма'] ? 'Интеллект' as const : 'Харизма' as const
-    const roll = roll3(g, p.predisp === stat ? 1 : 0)
+    const adv = p.predisp === stat ? 1 : 0
+    const roll = yield* checkDice(g, p, adv, { stat, dc: 12, value: p.stats[stat], what: 'аттестация' })
     const ok = roll.sum + p.stats[stat] >= 12
-    emit(g, { t: 'проверка', p: p.seat, stat, dice: roll.dice, kept: roll.sum, value: p.stats[stat], mod: 0, trump: 0, dc: 12, ok, adv: p.predisp === stat ? 1 : 0, what: 'аттестация' })
+    emit(g, { t: 'проверка', p: p.seat, stat, dice: roll.dice, kept: roll.sum, value: p.stats[stat], mod: 0, trump: 0, dc: 12, ok, adv, what: 'аттестация', ...tapped(roll) })
     if (ok) yield* gainItem(g, p, 'Офицерское звание')
   }
   if (t.segments.beautyLoss.includes(seg)) addParam(g, p, 'Красота', -1, ctx)
@@ -183,8 +184,8 @@ export function* enterSegment(g: G, p: Player): Flow {
   if (seg !== 'Детство') {
     yield* acculturate(g, p)
     // Выросшие в стране получают гражданство на входе в Молодость (25.11) — до «Присяги» и Рынка молодости.
-    if (seg === 'Молодость') grewUpCitizen(g, p)
-    naturalize(g, p)
+    if (seg === 'Молодость') yield* grewUpCitizen(g, p)
+    yield* naturalize(g, p)
   }
   // «Присяга» — выбор (23.11): согласие — статус; отказ ничего не стоит, класс остаётся, статуса нет (позже — только событием).
   if (seg === 'Молодость' && p.cls === 'Армия' && p.citizenship.includes(p.country)) {
@@ -473,7 +474,10 @@ export function* playerTurn(g: G, p: Player): Flow {
     } else if (how === 'доброволец') {
       // Ушёл на «Фронт»: этот ход — сборы, без движения.
     } else {
-      const steps = rollDie(g, p, t.moveDie, 'ход')
+      // Кубик хода: у человека в партии «кости касанием» — сам (Август, 06.12).
+      const r = yield* tapRoll(g, p, { kind: 'ход', dice: [t.moveDie] })
+      const steps = r.dice[0]
+      emit(g, { t: 'бросок', p: p.seat, die: t.moveDie, value: steps, why: 'ход', ...tapped(r) })
       const wasInst = !!p.inst
       const cell = yield* move(g, p, steps)
       if (p.alive && !p.finished) {

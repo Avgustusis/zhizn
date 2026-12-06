@@ -218,18 +218,18 @@ describe('Олигархи при госсоциализме (24.11)', () => {
       return { ...r, dest }
     }
     const a = setup(1, 0)
-    grewUpCitizen(a.e.g, a.p)
+    drive(grewUpCitizen(a.e.g, a.p))
     expect(a.p.citizenship).toEqual([a.p.birthCountry, a.dest.id])
     // Сильный Этноцентризм, шаг 2 — без проверки.
     const b = setup(2, -2); b.p.counters['аккультурация'] = 2
-    grewUpCitizen(b.e.g, b.p)
+    drive(grewUpCitizen(b.e.g, b.p))
     expect(b.p.citizenship).toContain(b.dest.id)
     // Сильный Этноцентризм, шаг 0: проверка Смекалки 10 — с −20 не пройти, с +20 не провалить.
     const c = setup(3, -2); c.p.stats['Смекалка'] = -20
-    grewUpCitizen(c.e.g, c.p)
+    drive(grewUpCitizen(c.e.g, c.p))
     expect(c.p.citizenship).toEqual([c.p.birthCountry])
     const d = setup(4, -2); d.p.stats['Смекалка'] = 20
-    grewUpCitizen(d.e.g, d.p)
+    drive(grewUpCitizen(d.e.g, d.p))
     expect(d.p.citizenship).toContain(d.dest.id)
     // Вход в Молодость: гражданство — до «Присяги» (армейская семья получает вопрос).
     const e = setup(5, 0); Object.assign(e.p, { cls: 'Армия', familyCls: 'Армия' })
@@ -262,7 +262,7 @@ describe('Олигархи при госсоциализме (24.11)', () => {
     r.e.state.world.countries[r.p.birthCountry].ideology = 'Национализм'
     r.p.country = dest.id
     r.e.state.world.cultures[dest.mainCultures[0]][CULTURE_AXES.findIndex(([a]) => a === 'Этноцентризм')] = 0
-    grewUpCitizen(r.e.g, r.p)
+    drive(grewUpCitizen(r.e.g, r.p))
     expect(r.p.citizenship).toEqual([dest.id])
   })
 })

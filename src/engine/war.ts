@@ -6,7 +6,7 @@
  * солдат-игроков нет ни у одной стороны — войну решают два броска хранителя, без трека.
  */
 import { CULTURE_AXES, type FrontEvent } from '../data/schema.ts'
-import { ask, clamp, die, emit, pick, rnd, roll3, say, segName, type Flow, type G } from './core.ts'
+import { ask, clamp, die, emit, pick, rnd, say, segName, type Flow, type G, checkDice, tapped } from './core.ts'
 import { charLean, cond, culturesOf, has, isMinority, newCtx, relation } from './cond.ts'
 import { addParam, count, enterInst, gainItem, rollDie } from './change.ts'
 import { spend } from './checks.ts'
@@ -621,9 +621,10 @@ function* tribunal(g: G, li: number): Flow {
   const t = T(g).tribunal
   for (const p of g.s.players.filter(alive)) {
     if (p.country !== li || !p.flags['Кровь на руках'] || p.inst) continue
-    const roll = roll3(g, p.predisp === t.stat ? 1 : 0)
+    const adv = p.predisp === t.stat ? 1 : 0
+    const roll = yield* checkDice(g, p, adv, { stat: t.stat, dc: t.dc, value: p.stats[t.stat], what: 'трибунал: «Кровь на руках»' })
     const ok = roll.sum + p.stats[t.stat] >= t.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: t.stat, dice: roll.dice, kept: roll.sum, value: p.stats[t.stat], mod: 0, trump: 0, dc: t.dc, ok, adv: p.predisp === t.stat ? 1 : 0, what: 'трибунал: «Кровь на руках»' })
+    emit(g, { t: 'проверка', p: p.seat, stat: t.stat, dice: roll.dice, kept: roll.sum, value: p.stats[t.stat], mod: 0, trump: 0, dc: t.dc, ok, adv, what: 'трибунал: «Кровь на руках»', ...tapped(roll) })
     count(p, 'трибунал')
     if (!ok) { const pr = g.c.tables.inst.prison; enterInst(g, p, 'тюрьма', rollDie(g, p, pr.heavyDie, 'срок') + pr.heavyAdd, '#война') }
   }
@@ -701,9 +702,10 @@ function* genocide(g: G, W: Country, L: Country): Flow {
     const ctx = newCtx('правило', { tags: ['#война'] })
     addParam(g, p, 'физ', t.phys, ctx)
     addParam(g, p, 'возм', t.vozm, ctx)
-    const roll = roll3(g, p.predisp === t.stat ? 1 : 0)
+    const adv = p.predisp === t.stat ? 1 : 0
+    const roll = yield* checkDice(g, p, adv, { stat: t.stat, dc: t.dc, value: p.stats[t.stat], what: 'дорога беженцев' })
     const ok = roll.sum + p.stats[t.stat] >= t.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: t.stat, dice: roll.dice, kept: roll.sum, value: p.stats[t.stat], mod: 0, trump: 0, dc: t.dc, ok, adv: p.predisp === t.stat ? 1 : 0, what: 'дорога беженцев' })
+    emit(g, { t: 'проверка', p: p.seat, stat: t.stat, dice: roll.dice, kept: roll.sum, value: p.stats[t.stat], mod: 0, trump: 0, dc: t.dc, ok, adv, what: 'дорога беженцев', ...tapped(roll) })
     if (!ok) addParam(g, p, 'физ', t.extra, ctx)
     if (!p.alive) continue
     if (p.inst?.kind === 'фронт') offFront(g, p, 'домой (геноцид)')

@@ -169,7 +169,7 @@ describe('эмиграция', () => {
     p.counters['аккультурация'] = 2
     p.counters['Стаж здесь'] = 5
     p.stats = { ...p.stats, 'Смекалка': 12 }
-    naturalize(e.g, p)
+    drive(naturalize(e.g, p))
     expect(p.citizenship).toContain(dest.id)
   })
 })

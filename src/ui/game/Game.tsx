@@ -23,7 +23,7 @@ import { askNow, deckOfId, firstBeat, view, type Act, type CardEv } from './beat
 import { cardById, content, yearOf } from './content.ts'
 import { Clock, Dossier, Metrika, MoveStrip } from './Desk.tsx'
 import { Radio } from './Radio.tsx'
-import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollPanel } from './Sheets.tsx'
+import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollAsk, RollPanel } from './Sheets.tsx'
 import { MarketForm } from './City.tsx'
 import { isMarket, isMeetPick } from './city.ts'
 import { Setup } from './Setup.tsx'
@@ -91,7 +91,8 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     return x
   }
   const reset = () => { setSeen(0); setAcks(new Set()); setActs([]); setAccepted(0) }
-  const start = (config: GameConfig) => { reset(); setMetrika(false); act(() => autoAI(new Engine(content, config)), false) }
+  // Кости касанием (Август, 06.12): человек бросает ход и проверки сам.
+  const start = (config: GameConfig) => { reset(); setMetrika(false); act(() => autoAI(new Engine(content, { ...config, tapDice: true })), false) }
   const resume = () => {
     if (!saved) return
     act(() => {
@@ -135,8 +136,10 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   })
   const quit = () => { store(null, false); setSaved(null); setError(''); setMetrika(false); setLooking(false); reset(); setBox({ e: null }) }
 
+  // Заверенный бросок не отменить: иначе «Отменить ответ» превращается в переброс.
+  const lastIsRoll = (x: Engine | null) => { try { return !!x && /^\d+(,\d+)*$/.test(x.save().answers.at(-1) ?? '') } catch { return false } }
   const menuItems = (req: Request | null): [string, () => void, boolean?][] => [
-    ['Ход за ИИ', skipTurn, !req], ['До конца за ИИ', skipAll, !req], ['Отменить ответ', undo, !req], ['Новая партия', quit],
+    ['Ход за ИИ', skipTurn, !req], ['До конца за ИИ', skipAll, !req], ['Отменить ответ', undo, !req || lastIsRoll(e)], ['Новая партия', quit],
     ...(onExit ? [['Выйти к колодам', onExit] as [string, () => void]] : []),
   ]
 
@@ -210,10 +213,12 @@ export default function Game({ onExit }: { onExit?: () => void }) {
               <button onClick={() => setMenu(true)} aria-label="меню">☰</button>
             </div>
           </footer>
-          {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} hideFrom={v.roll && v.roll.at < v.notice.end ? v.roll.at : undefined} />}
-          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} />}
+          {/* Пока кости не брошены, лист под полем броска не уходит в архив: «что вышло» ещё впереди. */}
+          {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at < v.notice.end ? v.roll.at : undefined} />}
+          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} />}
           {moveFirst && v.move && <MovePanel key={v.move.at} ev={v.move.ev} cell={v.move.cell} onNext={() => ack(v.move!.at)} />}
           {v.roll && !moveFirst && <RollPanel key={v.roll.at} ev={v.roll.ev} onNext={() => ack(v.roll!.at)} />}
+          {mode === 'roll' && req && <RollAsk key={req.n} req={req} onAnswer={answer} />}
           {mode === 'form' && req && (isMarket(req) || isMeetPick(req) ? <MarketForm s={s} g={e.g} req={req} onAnswer={answer} /> : <AskForm s={s} req={req} onAnswer={answer} />)}
           {e.over && !looking && !v.card && !v.notice && !v.roll && !v.move && <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />}
           {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}

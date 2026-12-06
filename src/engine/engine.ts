@@ -3,7 +3,7 @@
  * Партия режется на шаги (подготовка, ход игрока, мировой ход). Между шагами всё состояние лежит в `state`;
  * сохранение — снимок на начало шага и ответы внутри шага.
  */
-import { emit, makeG, type Flow, type G } from './core.ts'
+import { emit, makeG, rollAnswerOk, type Flow, type G } from './core.ts'
 import { settle } from './meaning.ts'
 import { newState, setup } from './setup.ts'
 import { playerTurn } from './turn.ts'
@@ -49,13 +49,14 @@ export class Engine {
   get state(): GameState { return this.g.s }
   get over(): boolean { return this.g.s.phase === 'конец' }
 
-  /** Ответ на текущий вопрос: id одного из открытых вариантов. */
+  /** Ответ на текущий вопрос: id одного из открытых вариантов; на вопрос «бросок» — ещё и грани костей («4,2,5»). */
   answer(id: string): void {
     const req = this.pending
     if (!req) throw new Error('вопроса нет')
     const option = req.options.find((o) => o.id === id)
-    if (!option) throw new Error(`нет варианта «${id}» в вопросе «${req.text}»`)
-    if (option.off) throw new Error(`вариант «${id}» закрыт: ${option.off}`)
+    const dice = !option && req.roll && rollAnswerOk(req.roll, id)
+    if (!option && !dice) throw new Error(`нет варианта «${id}» в вопросе «${req.text}»`)
+    if (option?.off) throw new Error(`вариант «${id}» закрыт: ${option.off}`)
     this.answers.push(id)
     this.pending = null
     this.advance(id)

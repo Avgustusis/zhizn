@@ -316,6 +316,8 @@ export interface GameConfig {
   seed: number
   rounds?: number
   keepLog?: boolean
+  /** Кости касанием (экран «Игра», 06.12): человек бросает ход и проверки сам — движок спрашивает «бросок». */
+  tapDice?: boolean
   /** Старое имя режима (сохранения до 20.11): «поколение» → one, «род» → lineage. */
   mode?: 'поколение' | 'род'
 }
@@ -367,16 +369,36 @@ export interface Option {
 }
 
 /** Вопрос к игроку: выбери один вариант. */
+/**
+ * Бросок, который человек делает сам (Август, 06.12): на экране грани бегут по случайным последовательностям, значение
+ * решает момент печати «Заверено». Здесь — что бросают и что на кону: экран рисует разбор поправок до броска.
+ */
+export interface RollAsk {
+  kind: 'ход' | 'проверка'
+  /** Грани костей по порядку: [6] — ход D6, [6, 6, 6] — 3D6, четыре — с преимуществом или помехой. */
+  dice: number[]
+  stat?: Stat
+  dc?: number
+  value?: number
+  mod?: number
+  trump?: number
+  adv?: number
+  what?: string
+  parts?: string[]
+}
+
 export interface Request {
   n: number
   player: number
   /** Что за решение: по нему ИИ и интерфейс понимают смысл вопроса. */
   type:
     | 'ход' | 'карта' | 'характеристика' | 'козырь' | 'отмена' | 'класс' | 'сброс' | 'предмет'
-    | 'смысл' | 'действие' | 'проверка' | 'кризис' | 'эмиграция' | 'фронт' | 'сборка'
+    | 'смысл' | 'действие' | 'проверка' | 'кризис' | 'эмиграция' | 'фронт' | 'сборка' | 'бросок'
   text: string
   card?: string
   options: Option[]
+  /** Вопрос «бросок»: кости, которые человек бросает сам (партия «кости касанием»). Ответ — грани через запятую («4,2,5») или «бросок». */
+  roll?: RollAsk
   /** Рынок: сколько осталось за этот ход — действий, работы (■ — раз за ход) и решений рынка молодости (◆). */
   budget?: { acts: number; work: number; youth: number }
 }
@@ -389,11 +411,11 @@ export type WorldKind = 'ход' | 'страна' | 'карта' | 'кризис
 
 export type LogEvent =
   | { t: 'ход'; p: number; round: number }
-  | { t: 'бросок'; p: number; die: number; value: number; why: string }
+  | { t: 'бросок'; p: number; die: number; value: number; why: string; tap?: true }
   | { t: 'клетка'; p: number; seg: Seg; n?: number; type: string }
   | { t: 'карта'; p: number; id: string; title: string; deck: string }
   | { t: 'пропуск'; p: number; id: string; why: string }
-  | { t: 'проверка'; p: number; stat: Stat; dice: number[]; kept: number; value: number; mod: number; trump: number; dc: number; ok: boolean; auto?: true; adv: number; what?: string; parts?: string[] }
+  | { t: 'проверка'; p: number; stat: Stat; dice: number[]; kept: number; value: number; mod: number; trump: number; dc: number; ok: boolean; auto?: true; adv: number; what?: string; parts?: string[]; tap?: true }
   | { t: 'число'; p: number; param: string; from: number; to: number; delta: number; base?: number; parts?: [string, number][] }
   | { t: 'предмет'; p: number; name: string; how: 'получен' | 'потерян' | 'сыгран' | 'свадьба' }
   | { t: 'выбор'; p: number; label: string }
