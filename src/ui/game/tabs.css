@@ -163,3 +163,21 @@
 .g-bu-azbuka figure { margin: 12px 0; }
 .g-bu-azbuka figcaption { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
 .g-bu-azbuka img { width: 100%; display: block; border: 1px solid #C9C0AD; background: #fff; }
+
+/* ── Этап 5г-5: машинная строка письмом культуры страны ───────────────── */
+.g-mrz-script p { display: flex; align-items: center; gap: 3px; height: 17px; overflow: hidden; }
+.g-mrz-script p + p { margin-top: 3px; }
+.g-mrz-word { flex: none; display: block; }
+.g-mrz-digits { flex: none; font: 600 clamp(9px, 2.7vw, 11px)/1 var(--mono); letter-spacing: .08em; color: #3A3630; }
+.g-mrz-fill { flex: none; font: clamp(8px, 2.55vw, 11px)/1 var(--mono); font-style: normal; color: #8F8778; letter-spacing: .02em; }
+.g-mrz-fill.rest { flex: 1 1 0; min-width: 0; overflow: hidden; }
+/* Эшвины пишут справа налево: строка начинается справа. */
+.g-mrz-script.rtl p { flex-direction: row-reverse; }
+.g-mrz-script.rtl .g-mrz-fill.rest { text-align: right; }
+/* Письмо сверху вниз — двумя колонками справа (первая строка — правая колонка). */
+.g-pp-data.g-pp-vcode { position: relative; padding-right: 58px; }
+.g-mrz-script.vertical { position: absolute; top: 10px; right: 8px; bottom: 10px; width: 44px; margin: 0; padding: 0 0 0 5px; border-top: none; border-left: 1px dashed #B5AB96; display: flex; flex-direction: row-reverse; gap: 4px; overflow: hidden; }
+.g-mrz-script.vertical p { flex-direction: column; align-items: center; height: auto; width: 18px; margin: 0; gap: 4px; }
+.g-mrz-script.vertical p + p { margin-top: 0; }
+.g-mrz-script.vertical .g-mrz-digits, .g-mrz-script.vertical .g-mrz-fill { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 0; line-height: 1; }
+.g-mrz-script.vertical .g-mrz-fill.rest { flex: 1 1 0; min-height: 0; }

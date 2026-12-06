@@ -246,3 +246,7 @@
 | Y11 | youth | Y/Y11.png | 1254×1254 | 66 |
 | Y12 | youth | Y/Y12.png | 1254×1254 | 78 |
 | S11 | statuses | прислан в чате 29.11 (S11_Лицензия) | 1344×896 | — |
+
+## Письмена «Азбуки» (этап 5г-5)
+
+`src/data/scripts.json` — линии всех 33 букв семи письменностей в единицах знака, из векторного PDF `reference/interface/print/Азбука_семи_письменностей_A4.pdf`. Пересобрать: `python3 tools/azbuka-glyphs.py` (нужен poppler: `pdftocairo`, `pdftotext`). Сборка слов — `src/ui/game/script.ts`, тесты — `tests/ui.script.test.ts`.

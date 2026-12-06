@@ -11,6 +11,8 @@ import { content, signed, splitName, yearOf } from './content.ts'
 import { countryFull, scriptUrl } from './lore.ts'
 import { Seal } from './Paper.tsx'
 import { mrzLine, passportOf, type Passport as Data } from './world.ts'
+import { ScriptMrz } from './Mrz.tsx'
+import { passportCulture, VERTICAL } from './script.ts'
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
@@ -113,14 +115,20 @@ export function Passport({ e, p }: { e: Engine; p: Player }) {
   const d = passportOf(e.g, p)
   const here = s.world.countries[p.country]
   const birth = s.world.countries[p.birthCountry]
-  const issuerId = p.citizenship.includes(p.country) ? p.country : p.citizenship[0]
+  // Паспорт страны, где живёшь, если ты её гражданин; иначе — последнего полученного гражданства (Август, 06.12: с новым
+  // гражданством — письмо новой страны).
+  const issuerId = p.citizenship.includes(p.country) ? p.country : p.citizenship.at(-1)
   const issuer = issuerId !== undefined ? s.world.countries[issuerId] : undefined
   const name = splitName(p.name)
   const portrait = raceArt(p.race)
   const mrz = mrzLine(issuer?.name ?? 'Бюро', name.call, name.no)
+  // Машинная строка — письмом культуры страны (Август, 06.12); письмо сверху вниз — колонками справа.
+  const own = [p.culture, p.culture2]
+  const culture = passportCulture(issuer, own)
+  const vertical = !!culture && VERTICAL.has(culture)
   return (
     <div className="g-pp" style={{ ['--pp' as string]: countryColor(issuer?.name ?? '') }}>
-      <section className="g-pp-page g-pp-data">
+      <section className={'g-pp-page g-pp-data' + (vertical ? ' g-pp-vcode' : '')}>
         <header className="g-pp-head">
           {issuer ? <Seal name={issuer.name} size={44} /> : <span className="g-pp-bureau">Б</span>}
           <div>
@@ -139,7 +147,7 @@ export function Passport({ e, p }: { e: Engine; p: Player }) {
             <dt>Проживание</dt><dd>{here?.name} · Сч. {yearOf(p)}</dd>
           </dl>
         </div>
-        <div className="g-pp-mrz" aria-hidden>{mrz.map((l, i) => <p key={i}>{l}</p>)}</div>
+        <ScriptMrz issuer={issuer} own={own} call={name.call} no={name.no} year={content.tables.age.year} fallback={mrz} />
       </section>
       <CitizenPage e={e} p={p} d={d} />
       <CulturePage p={p} d={d} here={here?.name ?? ''} />
