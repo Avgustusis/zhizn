@@ -4,7 +4,7 @@ import { loadContent } from '../src/data/content.ts'
 import { IDEOLOGIES } from '../src/data/schema.ts'
 import { Engine } from '../src/engine/engine.ts'
 import type { Ideo, Player } from '../src/engine/types.ts'
-import { bulletin, DIAL, jammedNews, nextTrack, onAir, RADIO_ITEM, STATIONS, stationByCode, tracksOf, tuned, tunerOf } from '../src/ui/game/radio.ts'
+import { bulletin, DIAL, jammedNews, msToHour, nextTrack, onAir, RADIO_ITEM, STATIONS, stationByCode, tracksOf, tuned, tunerOf } from '../src/ui/game/radio.ts'
 import { wires } from '../src/ui/game/world.ts'
 
 const content = loadContent()
@@ -54,6 +54,8 @@ describe('Радио (5в-4): что ловит приёмник — решен�
     expect(tuned(t, 'klepto')?.code).toBe('klepto')
     expect(tuned(t, 'theo')?.code).toBe('liberal') // такого строя нет — своя станция
     expect(tuned(t, undefined)?.code).toBe('liberal')
+    // Правило — словами мира, без названий режимов (Август, 06.12).
+    expect(t.rule).toBe('Вы в были, а не в сказке, чтобы радио ловило все эфиры, даже тех, которых нет в мире.')
   })
 
   it('«Быль», диктатура: станция одна — своя, её можно только выключить; чужие глушат', () => {
@@ -85,6 +87,7 @@ describe('Радио (5в-4): что ловит приёмник — решен�
     expect(t.rows.filter((r) => r.on).length).toBe(10)
     expect(t.rows.filter((r) => r.air === 'дома').map((r) => r.st.code)).toEqual(['military'])
     expect(tuned(t, 'volnica')?.code).toBe('volnica')
+    expect(t.rule).toBe('Вы в сказке, а не в были: радио ловит все эфиры, даже тех, которых нет в мире.')
   })
 })
 
@@ -127,6 +130,12 @@ describe('Радио (5в-4): сводка и музыка', () => {
     expect(theo.map((t) => t.title)).toEqual(['Воскресный хор'])
     expect(nextTrack(stationByCode('theo')!, theo, 7, ten)?.n).toBe(7)
     expect(nextTrack(stationByCode('techno')!, [], undefined, ten)).toBeUndefined()
+    // Записан только гимн: он звучит при включении и в начале часа, между часами эфир молчит.
+    const anthem = list.filter((t) => t.n === 1)
+    expect(nextTrack(police, anthem, undefined, ten)?.n).toBe(1)
+    expect(nextTrack(police, anthem, 1, ten, 10)).toBeUndefined()
+    expect(nextTrack(police, anthem, 1, eleven, 10)?.n).toBe(1)
+    expect(msToHour(new Date(2026, 11, 4, 10, 59, 30))).toBe(30_000)
   })
 
   it('музыка в src/assets/radio — только в папках станций и с номерами 01–10', () => {

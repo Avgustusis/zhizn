@@ -129,7 +129,7 @@ export interface Tuner {
  * Что ловит приёмник героя. «Сказка» (Легенда, Сага) — все десять станций всегда.
  * «Быль» (Биография, Родословная) — только станции строёв, которые есть в мире; в диктатуре — только своя, её можно
  * лишь выключить. Вещь «Радиоприёмник «Общая волна»» ловит то, что глушат: с ней в диктатуре слышны все станции мира
- * (на подтверждение Августу, 04.12).
+ * (подтверждено Августом 05.12). Правило режима — словами мира, без названий режимов (Август, 06.12).
  */
 export function tunerOf(s: GameState, p: Player): Tuner {
   const all = s.world.countries
@@ -145,12 +145,12 @@ export function tunerOf(s: GameState, p: Player): Tuner {
     return { st, air, on: air === 'дома' || air === 'в эфире', where }
   })
   const rule = tale
-    ? 'Сказка: в эфире все станции, в любой стране.'
+    ? 'Вы в сказке, а не в были: радио ловит все эфиры, даже тех, которых нет в мире.'
     : locked
       ? `${here.ideology}: чужие станции глушат — своё радио можно только выключить.`
       : dictatorship
         ? 'Диктатура глушит чужие станции, но приёмник «Общая волна» ловит то, что глушат. Слушать — под одеялом.'
-        : 'Быль: ловятся станции тех строёв, что есть в мире.'
+        : 'Вы в были, а не в сказке, чтобы радио ловило все эфиры, даже тех, которых нет в мире.'
   return { home, rows, locked, rule }
 }
 
@@ -219,17 +219,22 @@ export function tracksOf(st: Station, files: Record<string, string> = FILES): Tr
 
 /**
  * Следующий трек: по кругу, без повтора подряд. На «Всё спокойно» гимн (трек 1) — при включении и в начале каждого
- * часа по часам телефона; между гимнами он не звучит.
+ * часа по часам телефона; между гимнами он не звучит. Если записан только гимн — после него эфир молчит до следующего
+ * часа (undefined; сколько ждать — msToHour).
  */
 export function nextTrack(st: Station, list: Track[], last: number | undefined, now: Date, lastHour?: number): Track | undefined {
   if (!list.length) return undefined
   if (st.code === 'police') {
     const anthem = list.find((t) => t.n === 1)
     const rest = list.filter((t) => t.n !== 1)
-    if (anthem && (last === undefined || lastHour !== now.getHours() || !rest.length)) return anthem
+    if (anthem && (last === undefined || lastHour !== now.getHours())) return anthem
+    if (!rest.length) return undefined
     const i = rest.findIndex((t) => t.n === last)
     return rest[(i + 1) % rest.length]
   }
   const i = list.findIndex((t) => t.n === last)
   return list[(i + 1) % list.length]
 }
+
+/** Сколько миллисекунд до начала следующего часа — когда «Всё спокойно» снова играет гимн. */
+export const msToHour = (now: Date): number => 3_600_000 - ((now.getMinutes() * 60 + now.getSeconds()) * 1000 + now.getMilliseconds())

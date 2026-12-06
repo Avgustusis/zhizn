@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { GameState, Player } from '../../engine/types.ts'
-import { bulletin, dialAt, jammedNews, nextTrack, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
+import { bulletin, dialAt, jammedNews, msToHour, nextTrack, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
 import { wires } from './world.ts'
 import './radio.css'
 
@@ -42,6 +42,8 @@ const speaker = {
   st: undefined as Station | undefined,
   list: [] as Track[],
   hour: undefined as number | undefined,
+  /** «Всё спокойно» с одним гимном: ждём следующего часа. */
+  wait: undefined as ReturnType<typeof setTimeout> | undefined,
   onTrack: undefined as ((t: Track | undefined) => void) | undefined,
   onFail: undefined as (() => void) | undefined,
   tune(st: Station, list: Track[]): void {
@@ -53,9 +55,16 @@ const speaker = {
   },
   play(last?: number): void {
     const st = this.st
+    clearTimeout(this.wait)
     if (!st) return
     const now = new Date()
     const t = nextTrack(st, this.list, last, now, this.hour)
+    if (!t && st.code === 'police' && this.list.length) {
+      // Записан только гимн: между часами эфир молчит, в начале часа гимн звучит снова.
+      this.onTrack?.(undefined)
+      this.wait = setTimeout(() => this.play(last), msToHour(now) + 500)
+      return
+    }
     if (!t) { this.stop(); return }
     if (st.code === 'police' && t.n === 1) this.hour = now.getHours()
     const el = (this.el ??= new Audio())
@@ -65,6 +74,7 @@ const speaker = {
     this.onTrack?.(t)
   },
   stop(): void {
+    clearTimeout(this.wait)
     this.el?.pause()
     this.st = undefined
     this.onTrack?.(undefined)
