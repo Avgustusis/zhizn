@@ -125,8 +125,14 @@ export function onArrive(g: G, p: Player, back: boolean): void {
   }
 }
 
-/** Пенсия: «Мастер цеха» — Стаж 5 даёт пенсию как Стаж 7. */
-export const pensionStazh = (g: G, p: Player): number => (has(g, p, 'Мастер цеха') && p.stazhHire >= 5 ? Math.max(p.stazhHire, 7) : p.stazhHire)
+/**
+ * Стаж для пенсии: отметки найма и при либеральной демократии — одна за каждые три ○ своего дела (частная страховка, 06.12).
+ * «Мастер цеха» — Стаж 5 даёт пенсию как Стаж 7. «Проводы на пенсию» считают только найм (Стаж найма).
+ */
+export const pensionStazh = (g: G, p: Player): number => {
+  const n = p.stazhHire + Math.floor((p.counters['Стаж ○ ЛД'] ?? 0) / 3)
+  return has(g, p, 'Мастер цеха') && n >= 5 ? Math.max(n, 7) : n
+}
 
 /** Эпидемия в стране: «Фильтр-бочка» — потеря физ. на 1 мягче. */
 export const epidemicSoft = (g: G, p: Player, card?: string): number => (card && T(g).epidemics.includes(card) && has(g, p, 'Фильтр-бочка Олан') ? 1 : 0)

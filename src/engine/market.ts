@@ -91,7 +91,7 @@ export function* work(g: G, p: Player, kind: string): Flow {
         if (rollDie(g, p, 6, '«Судимость» на 1–2') <= 2) yield* gainItem(g, p, 'Судимость')
         return
       }
-      if (rollDie(g, p, 6, '«Серый импорт»: партию взяли на 1') === 1) { say(g, p, 'партию взяли: дохода нет'); addStazh(p, false); return }
+      if (rollDie(g, p, 6, '«Серый импорт»: партию взяли на 1') === 1) { say(g, p, 'партию взяли: дохода нет'); addStazh(g, p, false); return }
     }
     const war = !!b.war && (c.war || g.s.war?.kind === 'мировая')
     const bonus = war ? b.war!.bonus : bizBonus(g, biz)
@@ -100,7 +100,7 @@ export function* work(g: G, p: Player, kind: string): Flow {
     let gain = Math.max(t.work.min, D + bonus + mod)
     if (p.psy <= -5) gain = Math.ceil(gain / 2)
     addParam(g, p, 'возм', gain, ctx)
-    addStazh(p, false)
+    addStazh(g, p, false)
     // Особое: ход «Дела» у новых дел; клиника — раз в отрезок лечишься сам.
     if (war) yield* run(g, p, b.war!.turn, ctx)
     if (b.turn) yield* run(g, p, b.turn, ctx)
@@ -123,7 +123,7 @@ export function* work(g: G, p: Player, kind: string): Flow {
   const other = own === 'физ' ? 'псих' : 'физ'
   if (kind === 'работа') {
     addParam(g, p, 'возм', D + 1, ctx)
-    addStazh(p, true)
+    addStazh(g, p, true)
     if (p.rules['работа на пенсии']) { say(g, p, 'работа на пенсии'); addParam(g, p, 'физ', -1, ctx) }
     const r = rollDie(g, p, 6, 'износ')
     if (own === 'риск') { if (r <= t.work.mafiaRisk['работа']) yield* gainItem(g, p, 'Дурная слава'); return }
@@ -132,7 +132,7 @@ export function* work(g: G, p: Player, kind: string): Flow {
   }
   // Переработка
   addParam(g, p, 'возм', D * 2 + 1 + (t.ideologyIncome.overtime[c.ideology] ?? 0), ctx)
-  addStazh(p, true)
+  addStazh(g, p, true)
   // Усердие: риск выгорания.
   if (burnout(g, p)) { say(g, p, 'Усердие: выгорание'); addParam(g, p, 'псих', burnout(g, p), ctx) }
   if (p.rules['работа на пенсии']) { say(g, p, 'работа на пенсии'); addParam(g, p, 'физ', -1, ctx) }
@@ -147,10 +147,16 @@ export function* work(g: G, p: Player, kind: string): Flow {
 /** Усердие: работа при психике до −8. */
 const cultureFree = (p: Player): boolean => p.character[charAxisOf('Усердие')[0]] > 0
 
-/** Отметка Стажа: найма (идёт в пенсию) или пустая — от своего дела. */
-export function addStazh(p: Player, hire: boolean): void {
+/**
+ * Отметка Стажа: найма (идёт в пенсию) или пустая ○ — от своего дела. Обе идут в «Стаж здесь» для натурализации,
+ * кроме ○ при госсоциализме; при либеральной демократии три ○ — одна отметка в пенсию (концепция, «Стаж», 06.12).
+ */
+export function addStazh(g: G, p: Player, hire: boolean): void {
+  const ideo = g.s.world.countries[p.country]?.ideology
   p.stazh += 1
   if (hire) p.stazhHire += 1
+  if (hire || ideo !== 'Госсоциализм') count(p, 'Стаж здесь')
+  if (!hire && ideo === 'Либеральная демократия') count(p, 'Стаж ○ ЛД')
   visit(p, 'Стаж')
   if (p.counters['выход из института']) count(p, 'Стаж после выхода')
 }

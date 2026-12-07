@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { GameState, Player } from '../../engine/types.ts'
-import { bulletin, dialAt, jammedNews, msToHour, nextTrack, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
+import { bulletin, dialAt, jammedNews, msToHour, nextTrack, notePlayed, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
 import { wires } from './world.ts'
 import './radio.css'
 
@@ -53,7 +53,7 @@ const speaker = {
     this.hour = undefined
     this.play()
   },
-  play(last?: number): void {
+  play(last?: string): void {
     const st = this.st
     clearTimeout(this.wait)
     if (!st) return
@@ -69,7 +69,8 @@ const speaker = {
     if (st.code === 'police' && t.n === 1) this.hour = now.getHours()
     const el = (this.el ??= new Audio())
     el.src = t.url
-    el.onended = () => this.play(t.n)
+    el.onended = () => this.play(t.id)
+    notePlayed(t)
     el.play().catch(() => { this.stop(); this.onFail?.() })
     this.onTrack?.(t)
   },

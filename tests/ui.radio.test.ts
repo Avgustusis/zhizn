@@ -138,12 +138,37 @@ describe('Радио (5в-4): сводка и музыка', () => {
     expect(msToHour(new Date(2026, 11, 4, 10, 59, 30))).toBe(30_000)
   })
 
-  it('музыка в src/assets/radio — только в папках станций и с номерами 01–10', () => {
+  it('две редакции «Рассвета над плотиной» — разные записи одной семьи; семейная пауза общая для всех станций', () => {
+    const dam = stationByCode('statesoc')!
+    const files = Object.fromEntries(['01', '02', '02b', '03', '04', '05'].map((f) => [`/src/assets/radio/statesoc/${f}.mp3`, f]))
+    const list = tracksOf(dam, files)
+    expect(list.map((t) => [t.id, t.title, t.family])).toEqual([
+      ['01', 'Утренняя смена', undefined], ['02', 'Рассвет над плотиной', 'rassvet'], ['02b', 'Рассвет над плотиной (хоровая редакция)', 'rassvet'],
+      ['03', 'Перевыполнение', undefined], ['04', 'Северная кухня', undefined], ['05', 'Чай после второй смены', undefined],
+    ])
+    const now = new Date(2026, 11, 6, 12, 0)
+    // 6 треков — пауза 2: хоровая не звучит сразу за оркестровой, её очередь — после следующего трека.
+    expect(nextTrack(dam, list, '02', now, undefined, ['rassvet'])?.id).toBe('03')
+    expect(nextTrack(dam, list, '01', now, undefined, ['rassvet', undefined])?.id).toBe('03')
+    expect(nextTrack(dam, list, '01', now, undefined, ['rassvet', undefined, undefined])?.id).toBe('02')
+    // Пауза общая: оркестровую сыграли на другой станции перед переключением — здесь хоровая ждёт.
+    expect(nextTrack(dam, list, '02', now, undefined, [undefined, 'rassvet'])?.id).toBe('03')
+    // В настоящих папках: у «Трудовой зари» обе редакции, у остальных станций — свои треки без семей.
+    const real = tracksOf(dam)
+    expect(real.filter((t) => t.family === 'rassvet').map((t) => t.id)).toEqual(['02', '02b'])
+  })
+
+  it('музыка в src/assets/radio — только в папках станций и с номерами 01–10; вторая редакция («02b») — с названием у станции', () => {
     const dir = 'src/assets/radio'
     if (!existsSync(dir)) return
     for (const code of readdirSync(dir)) {
-      expect(stationByCode(code), code).toBeDefined()
-      for (const f of readdirSync(`${dir}/${code}`)) expect(f, `${code}/${f}`).toMatch(/^(0[1-9]|10)\.(mp3|m4a|ogg|opus)$/)
+      const st = stationByCode(code)
+      expect(st, code).toBeDefined()
+      for (const f of readdirSync(`${dir}/${code}`)) {
+        expect(f, `${code}/${f}`).toMatch(/^(0[1-9]|10)[a-z]?\.(mp3|m4a|ogg|opus)$/)
+        const id = f.replace(/\.\w+$/, '')
+        if (/[a-z]$/.test(id)) expect(st!.editions?.[id], `${code}/${f}`).toBeDefined()
+      }
     }
   })
 })

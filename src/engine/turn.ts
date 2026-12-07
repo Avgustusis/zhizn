@@ -2,7 +2,7 @@
 import type { BoardCell } from '../data/board-schema.ts'
 import { SEGMENTS, type Card } from '../data/schema.ts'
 import { ask, checkDice, countryOf, emit, rnd, say, segName, tapped, tapRoll, type Flow, type G } from './core.ts'
-import { charLean, cond, has, newCtx, type Ctx } from './cond.ts'
+import { charLean, cond, cultureLean, has, newCtx, type Ctx } from './cond.ts'
 import { addParam, count, death, enterInst, fire, gainItem, itemsPerSeg, leaveInst, rollDie, runDue, visit, removeHeld, setClass } from './change.ts'
 import { spend, strongIn } from './checks.ts'
 import { run } from './exec.ts'
@@ -417,6 +417,39 @@ function* perform(g: G, p: Player, a: Action, via = false): Flow {
   yield* runDue(g, p)
 }
 
+// ── «Тихий дом» ─────────────────────────────────────────────────────────
+
+/**
+ * Лечь в психбольницу самому вместо хода (концепция, «Тотальные институты», 06.12): при психике −5 и ниже, кроме Детства.
+ * Вариант хода: цена и «Учёт» — по идеологии страны; вольница — нельзя (больниц нет, как и тюрем); не хватает денег — закрыто.
+ */
+export function quietHouseOption(g: G, p: Player): { id: string; label: string; note: string; off?: string } | undefined {
+  const t = g.c.tables.inst.quietHouse
+  if (p.inst || p.seg < 1 || p.psy > t.minPsy) return undefined
+  const c = countryOf(g, p)
+  const rule = t.byIdeology[c.ideology]
+  const label = 'лечь в психбольницу («Тихий дом») вместо хода'
+  if (!rule) return { id: 'тихий дом', label, note: 'd3 хода', off: `${c.ideology}: больниц нет, как и тюрем` }
+  const fam = cultureLean(g, p, 'Фамилизм') >= 2 ? `; сильный Фамилизм: Сплочённость ${t.familism}` : ''
+  const note = `d3 хода, без дохода и Стажа, смерти от психики внутри нет; ${rule.note}${fam}`
+  return { id: 'тихий дом', label, note, ...(rule.price > p.vozm ? { off: `нужно ${rule.price} возм., у тебя ${p.vozm < 0 ? `−${-p.vozm}` : p.vozm}` } : {}) }
+}
+
+function quietHouse(g: G, p: Player): void {
+  const t = g.c.tables.inst.quietHouse
+  const rule = t.byIdeology[countryOf(g, p).ideology]!
+  const ctx = newCtx('правило')
+  if (rule.price) addParam(g, p, 'возм', -rule.price, ctx)
+  if (cultureLean(g, p, 'Фамилизм') >= 2) { addParam(g, p, 'Сплочённость', t.familism, ctx); say(g, p, 'своих лечит семья: Сплочённость ' + t.familism) }
+  const turns = rollDie(g, p, t.turnsDie, '«Тихий дом»: сколько ходов')
+  enterInst(g, p, 'психбольница', turns)
+  if (!p.inst) return
+  p.inst.voluntary = true
+  if (!rule.stigma) p.inst.noStigma = true
+  count(p, 'тихий дом')
+  say(g, p, `лёг в «Тихий дом» сам: ${turns} ${turns === 1 ? 'ход' : 'хода'}${rule.stigma ? ', на выходе «Учёт»' : ', без «Учёта»'}`)
+}
+
 // ── Ход ─────────────────────────────────────────────────────────────────
 
 export function* playerTurn(g: G, p: Player): Flow {
@@ -442,6 +475,7 @@ export function* playerTurn(g: G, p: Player): Flow {
     while (how === 'сиделка' || how === 'сыграть' || how === 'скупка' || how === 'передумал') {
       // Уехать не на что — вариант закрыт, на экране вместо кнопки плашка (Август, 06.12).
       const need = cheapestMove(g, p)
+      const quiet = leave ? undefined : quietHouseOption(g, p)
       const broke = need > 0 && need > p.vozm ? { off: `не на что уехать: дешевле всего — ${need} возм., у тебя ${p.vozm < 0 ? `−${-p.vozm}` : p.vozm}` } : {}
       how = yield* ask(g, p, 'ход', `${p.name}: твой ход`, [
       { id: 'бросок', label: 'бросить кубик' },
@@ -450,6 +484,7 @@ export function* playerTurn(g: G, p: Player): Flow {
         ? { id: 'эмиграция', label: 'уехать нелегально вместо хода', note: emigrationSummary(g, p), ...broke }
         : { id: 'эмиграция', label: 'эмигрировать вместо хода', note: emigrationSummary(g, p), ...broke }] : []),
       ...(volunteer.length && !declined.has('доброволец') ? [{ id: 'доброволец', label: 'уйти добровольцем на «Фронт» вместо хода' }] : []),
+      ...(quiet ? [quiet] : []),
       ...(sellable(g, p).length ? [{ id: 'скупка', label: 'продать вещь в скупку', note: 'бесплатно, ход не тратится' }] : []),
       ...(anytimePlays(g, p).length ? [{ id: 'сыграть', label: 'сыграть карту (козырь, вещь, знакомый)', note: 'ход не тратится' }] : []),
       ...(segName(p) === 'Древность' ? [{ id: 'сиделка', label: p.rules['сиделка постоянно'] ? 'сиделка: сейчас постоянно — переключить на «сам»' : 'сиделка: сейчас «сам» — нанять постоянно', note: 'ход не тратится' }] : []),
@@ -473,6 +508,8 @@ export function* playerTurn(g: G, p: Player): Flow {
       if (!moved) say(g, p, 'граница не пустила: ход ушёл на дорогу')
     } else if (how === 'доброволец') {
       // Ушёл на «Фронт»: этот ход — сборы, без движения.
+    } else if (how === 'тихий дом') {
+      quietHouse(g, p)
     } else {
       // Кубик хода: у человека в партии «кости касанием» — сам (Август, 06.12).
       const r = yield* tapRoll(g, p, { kind: 'ход', dice: [t.moveDie] })

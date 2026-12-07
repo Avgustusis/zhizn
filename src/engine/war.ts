@@ -320,7 +320,7 @@ export function* frontTurn(g: G, p: Player): Flow {
   const side = inst.side!
   const ideo = g.s.world.countries[p.country].ideology
   inst.turn += 1
-  addStazh(p, !inst.foreign && !t.emptyStazh.includes(ideo))
+  addStazh(g, p, !inst.foreign && !t.emptyStazh.includes(ideo))
   if (t.paid.includes(ideo)) addParam(g, p, 'возм', t.wage, newCtx('правило'))
   // Тактика.
   const hot = charLean(p, 'Вспыльчивость') === 2

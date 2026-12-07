@@ -24,6 +24,10 @@ export interface Station {
   about: string
   /** Десять треков по порядку файлов 01–10 (названия внутри мира). */
   tracks: string[]
+  /** Другие записи той же пьесы: файл «02b» → название (ведущий объявляет их как разные записи). */
+  editions?: Record<string, string>
+  /** Семья трека по имени файла: записи одной семьи не звучат слишком близко друг к другу (семейная пауза). */
+  families?: Record<string, string>
 }
 
 export const STATIONS: Station[] = [
@@ -61,6 +65,9 @@ export const STATIONS: Station[] = [
     genre: 'хор с оркестром; гитара, скрипка, гармоника',
     about: 'Днём — хор и симфонический оркестр к праздникам и сводкам о плане. Вечером — простая гитара, скрипка и губная гармошка: усталые инженеры на уютной северной кухне.',
     tracks: ['Утренняя смена', 'Рассвет над плотиной', 'Перевыполнение', 'Северная кухня', 'Чай после второй смены', 'Огни новостройки', 'Гармоника в общежитии', 'Инженеры не спят', 'Праздничная колонна', 'Снег за окном лаборатории'],
+    // Две редакции «Рассвета над плотиной» (заметка соавтора, 06.12): 02 — оркестровая, 02b — хоровая.
+    editions: { '02b': 'Рассвет над плотиной (хоровая редакция)' },
+    families: { '02': 'rassvet', '02b': 'rassvet' },
   },
   {
     ideology: 'Военная диктатура', name: 'Ставка', freq: '90,1', code: 'military',
@@ -203,37 +210,56 @@ export function jammedNews(s: GameState, p: Player): string | undefined {
 /** Файлы музыки: src/assets/radio/<код>/<номер>.<mp3|m4a|ogg|opus>. Пока папок нет — радио только бубнит сводку. */
 const FILES = import.meta.glob<string>('/src/assets/radio/*/*.{mp3,m4a,ogg,opus}', { eager: true, query: '?url', import: 'default' })
 
-export interface Track { n: number; title: string; url: string }
+/** Трек: номер пьесы, имя файла («02», «02b»), название, адрес, семья (для семейной паузы). */
+export interface Track { n: number; id: string; title: string; url: string; family?: string }
 
-/** Треки станции, что лежат в папке, — по номеру файла; название берётся из списка станции. */
+/** Треки станции, что лежат в папке, — по имени файла; название — из списка станции или из её редакций. */
 export function tracksOf(st: Station, files: Record<string, string> = FILES): Track[] {
   const out: Track[] = []
   for (const [path, url] of Object.entries(files)) {
-    const m = new RegExp(`/radio/${st.code}/(\\d+)\\.\\w+$`).exec(path)
+    const m = new RegExp(`/radio/${st.code}/((\\d+)[a-z]?)\\.\\w+$`).exec(path)
     if (!m) continue
-    const n = Number(m[1])
-    out.push({ n, title: st.tracks[n - 1] ?? `Трек ${n}`, url })
+    const n = Number(m[2])
+    const id = m[1]
+    const family = st.families?.[id]
+    out.push({ n, id, title: st.editions?.[id] ?? st.tracks[n - 1] ?? `Трек ${n}`, url, ...(family ? { family } : {}) })
   }
-  return out.sort((a, b) => a.n - b.n)
+  return out.sort((a, b) => a.n - b.n || a.id.localeCompare(b.id))
 }
 
 /**
- * Следующий трек: по кругу, без повтора подряд. На «Всё спокойно» гимн (трек 1) — при включении и в начале каждого
- * часа по часам телефона; между гимнами он не звучит. Если записан только гимн — после него эфир молчит до следующего
- * часа (undefined; сколько ждать — msToHour).
+ * Семейная пауза (заметка соавтора, 06.12): трек не звучит, если трек той же семьи звучал среди последних 40 % длины
+ * плейлиста станции (20 треков — не раньше чем через 8 других). Пауза общая для всех станций: переключение не даёт
+ * двух редакций подряд. Ждущий трек пропускается, порядок остальных не меняется.
  */
-export function nextTrack(st: Station, list: Track[], last: number | undefined, now: Date, lastHour?: number): Track | undefined {
+export const familyGap = (list: Track[]): number => Math.max(1, Math.floor(list.length * 0.4))
+/** Семьи последних прозвучавших треков — на все станции сразу. */
+export const PLAYED: (string | undefined)[] = []
+export function notePlayed(t: Track): void {
+  PLAYED.push(t.family)
+  if (PLAYED.length > 40) PLAYED.splice(0, PLAYED.length - 40)
+}
+
+const same = (t: Track, last: number | string | undefined) => (typeof last === 'string' ? t.id === last : t.n === last)
+
+/**
+ * Следующий трек: по кругу, без повтора подряд, с семейной паузой. На «Всё спокойно» гимн (трек 1) — при включении и
+ * в начале каждого часа по часам телефона; между гимнами он не звучит. Если записан только гимн — после него эфир молчит
+ * до следующего часа (undefined; сколько ждать — msToHour).
+ */
+export function nextTrack(st: Station, list: Track[], last: number | string | undefined, now: Date, lastHour?: number, played: (string | undefined)[] = PLAYED): Track | undefined {
   if (!list.length) return undefined
+  let pool = list
   if (st.code === 'police') {
     const anthem = list.find((t) => t.n === 1)
-    const rest = list.filter((t) => t.n !== 1)
+    pool = list.filter((t) => t.n !== 1)
     if (anthem && (last === undefined || lastHour !== now.getHours())) return anthem
-    if (!rest.length) return undefined
-    const i = rest.findIndex((t) => t.n === last)
-    return rest[(i + 1) % rest.length]
+    if (!pool.length) return undefined
   }
-  const i = list.findIndex((t) => t.n === last)
-  return list[(i + 1) % list.length]
+  const i = pool.findIndex((t) => same(t, last))
+  const order = pool.map((_, k) => pool[(i + 1 + k) % pool.length])
+  const recent = played.slice(-familyGap(list))
+  return order.find((t) => !t.family || !recent.includes(t.family)) ?? order[0]
 }
 
 /** Сколько миллисекунд до начала следующего часа — когда «Всё спокойно» снова играет гимн. */

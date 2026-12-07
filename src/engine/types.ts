@@ -255,6 +255,8 @@ export interface Player {
   items: Held[]
   inst?: {
     kind: InstKind; left: number; tag?: Tag; workoff?: number; turn: number; noStigma?: true
+    /** «Тихий дом»: лёг сам — внутри смерти от психики нет. */
+    voluntary?: true
     /** Фронт: тактика этого хода, сторона, номер войны, отпуск по ранению, доброволец на чужой войне. */
     tactic?: 'атака' | 'держать' | 'беречь'; side?: 0 | 1; war?: number; leave?: true; foreign?: true
     /** Плен: страна, взявшая в плен, — карты «Тюрьмы» по её идеологии. */

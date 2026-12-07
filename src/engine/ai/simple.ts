@@ -120,6 +120,8 @@ export function answer(g: G, req: Request): string {
   const best = (score: (o: Request['options'][number]) => number) => open.reduce((a, b) => (score(b) > score(a) ? b : a)).id
   switch (req.type) {
     case 'ход': {
+      // «Тихий дом»: ИИ ложится сам при психике −7 и ниже, если цена по карману (закрытый вариант сюда не попадает).
+      if (ids.includes('тихий дом') && p.psy <= g.c.tables.inst.quietHouse.aiPsy) return 'тихий дом'
       if (ids.includes('сыграть') && wantPlay(g, p)) return 'сыграть'
       // Сиделка — как в симуляции: держать, пока Возможностей 4 и больше.
       if (ids.includes('сиделка') && !!p.rules['сиделка постоянно'] !== p.vozm >= 4) return 'сиделка'

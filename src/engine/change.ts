@@ -118,6 +118,8 @@ export function checkHealth(g: G, p: Player, ctx: Ctx): void {
   if (p.psy <= t.caps.death) {
     if (soft) { p.psy = t.caps.floor; if (ctx.source === 'действие') breakdown(g, p); return }
     if (p.seg === 0) { p.psy = t.caps.floor; p.skip = Math.max(p.skip, 1); say(g, p, 'опека: следующий ход пропущен'); return }
+    // «Тихий дом»: лёг сам — пока внутри, смерти от психики нет.
+    if (p.inst?.voluntary) { p.psy = t.caps.floor; return }
     if (p.seg === 1 && !p.teenBreak && p.inst?.kind !== 'психбольница') {
       p.teenBreak = true; p.psy = t.caps.floor; p.skip = Math.max(p.skip, 1); say(g, p, 'срыв: следующий ход пропущен'); return
     }
@@ -309,7 +311,13 @@ export function* gainItem(g: G, p: Player, name: string, opts: { adopted?: true 
   }
   // Стигмы и статусы не дублируются: «стигма одна».
   if ((item.kind === 'стигма' || item.kind === 'статус') && has(g, p, item.name) && item.name !== 'Привычка') {
-    if (item.kind === 'стигма') count(p, 'стигма получена')
+    if (item.kind === 'стигма') {
+      count(p, 'стигма получена')
+      visit(p, 'стигма получена')
+      // Новая запись при старой: срок угасания считается заново — «после целого отрезка без новой «Судимости»» (06.12).
+      const held = p.items.find((h) => h.name === item.name)
+      if (held && held.seg !== undefined) held.seg = p.seg
+    }
     say(g, p, `«${item.name}» уже есть`)
     return
   }
