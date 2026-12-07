@@ -228,12 +228,18 @@ describe('Радио 07.12: особая редакция, служебная в
     expect(specialMoments(b.e.state, b.p)).toEqual(['конец мировой войны', 'страна стала госсоциализмом'])
   })
 
-  it('«Семь земель» ловится только в мультикультурной стране; в «Сказке» — везде', () => {
+  it('«Семь земель»: решает только многокультурность страны, не строй; в «Сказке» — везде', () => {
+    const culture = (e: ReturnType<typeof lab>['e'], p: ReturnType<typeof lab>['p']) => tunerOf(e.state, p).rows.find((r) => r.st.code === 'culture')
     const { e, p } = lab(['Либеральная демократия'])
     e.state.world.countries[p.country].multicultural = false
-    expect(tunerOf(e.state, p).rows.find((r) => r.st.code === 'culture')?.on).toBe(false)
+    expect(culture(e, p)?.air).toBe('глушат')
     e.state.world.countries[p.country].multicultural = true
-    expect(tunerOf(e.state, p).rows.find((r) => r.st.code === 'culture')?.on).toBe(true)
+    expect(culture(e, p)?.on).toBe(true)
+    const mil = lab(['Военная диктатура'])
+    mil.e.state.world.countries[mil.p.country].multicultural = true
+    expect(culture(mil.e, mil.p)?.on).toBe(true)
+    mil.e.state.world.countries[mil.p.country].multicultural = false
+    expect(culture(mil.e, mil.p)?.air).toBe('глушат')
     const tale = lab(['Либеральная демократия'], 'tale')
     tale.e.state.world.countries[tale.p.country].multicultural = false
     expect(tunerOf(tale.e.state, tale.p).rows.find((r) => r.st.code === 'culture')?.on).toBe(true)

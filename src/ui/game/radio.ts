@@ -173,11 +173,13 @@ export function tunerOf(s: GameState, p: Player): Tuner {
   const receiver = p.items.some((h) => h.name === RADIO_ITEM)
   const locked = dictatorship && !receiver
   const rows = DIAL.map((st): DialRow => {
-    // Служебная волна Бюро — везде и всегда, её не глушат; культурная — только в мультикультурной стране (Август, 07.12).
+    // Служебная волна Бюро — везде и всегда, её не глушат. Культурную решает только отношение к меньшинствам, а не строй
+    // (Август, 07.12): в мультикультурной стране — в эфире даже при диктатуре, в однокультурной — глушат при любом строе;
+    // «Общая волна» ловит и её.
     if (st.kind === 'бюро') return { st, air: 'в эфире', on: true, where: [] }
     if (st.kind === 'культура') {
       const where = all.filter((c) => c.multicultural).map((c) => c.name)
-      const air: Air = !tale && !here?.multicultural ? 'нет в мире' : locked ? 'глушат' : 'в эфире'
+      const air: Air = tale || here?.multicultural || receiver ? 'в эфире' : 'глушат'
       return { st, air, on: air === 'в эфире', where }
     }
     const where = all.filter((c) => c.ideology === st.ideology).map((c) => c.name)
@@ -187,7 +189,7 @@ export function tunerOf(s: GameState, p: Player): Tuner {
   const rule = tale
     ? 'Вы в сказке, а не в были: радио ловит все эфиры, даже тех, которых нет в мире.'
     : locked
-      ? `${here.ideology}: чужие станции глушат — слушать можно своё радио и служебную волну, её не глушит никто.`
+      ? `${here.ideology}: чужие станции глушат — слушать можно своё радио и служебную волну, её не глушит никто${here.multicultural ? '; «Семь земель» не глушат — страна многокультурная' : ''}.`
       : dictatorship
         ? 'Диктатура глушит чужие станции, но приёмник «Общая волна» ловит то, что глушат. Слушать — под одеялом.'
         : 'Вы в были, а не в сказке, чтобы радио ловило все эфиры, даже тех, которых нет в мире.'
