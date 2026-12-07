@@ -98,7 +98,10 @@ const RULES: Record<string, Rule> = {
   *'дело прогорело'(g, p) { yield* burn(g, p) },
   // ── Мир, Смута, эмиграция (этап 3б) ──
   'смута'(_g, p, arg) { p.rules['смута'] = { ...(arg ? { arg } : {}) } },
-  *'бегство'(g, p) { yield* flight(g, p) },
+  *'бегство'(g, p, _arg, ctx) {
+    const card = ctx.card ? g.cards.get(ctx.card)?.card.title : undefined
+    yield* flight(g, p, card ? `карта «${card}»` : undefined)
+  },
   *'эмиграция'(g, p, arg) { yield* emigrationRule(g, p, arg) },
   'гражданство'(g, p) {
     const others = g.s.world.countries.filter((c) => !p.citizenship.includes(c.id))

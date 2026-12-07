@@ -5,7 +5,9 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { GameState, Player } from '../../engine/types.ts'
-import { bulletin, dialAt, jammedNews, msToHour, nextTrack, notePlayed, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
+import { Air } from './air.ts'
+import { toMorse, type Slot } from './morse.ts'
+import { bulletin, bureauNews, dialAt, jammedNews, msToHour, nextTrack, notePlayed, specialMoments, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
 import { wires } from './world.ts'
 import './radio.css'
 
@@ -39,6 +41,12 @@ function useKnob(seed: number, seat: number): [Knob, (k: Knob) => void] {
  */
 const speaker = {
   el: undefined as HTMLAudioElement | undefined,
+  /** Служебная волна Бюро: эфир синтезируется (морзянка и перебивки), записей нет. */
+  air: undefined as Air | undefined,
+  news: [] as string[],
+  onSlot: undefined as ((s: Slot | undefined) => void) | undefined,
+  /** Особая редакция ждёт своего повода: следующим треком станции, где она есть (Август, 07.12). */
+  special: false,
   st: undefined as Station | undefined,
   list: [] as Track[],
   hour: undefined as number | undefined,
@@ -48,9 +56,16 @@ const speaker = {
   onFail: undefined as (() => void) | undefined,
   tune(st: Station, list: Track[]): void {
     if (this.st?.code === st.code && this.list === list) return
+    this.halt()
     this.st = st
     this.list = list
     this.hour = undefined
+    if (st.kind === 'бюро') {
+      this.air = new Air(() => this.news, (x) => this.onSlot?.(x))
+      this.air.start()
+      this.onTrack?.(undefined)
+      return
+    }
     this.play()
   },
   play(last?: string): void {
@@ -58,7 +73,8 @@ const speaker = {
     clearTimeout(this.wait)
     if (!st) return
     const now = new Date()
-    const t = nextTrack(st, this.list, last, now, this.hour)
+    const t = nextTrack(st, this.list, last, now, this.hour, undefined, this.special && !!st.special)
+    if (t && st.special && t.id === st.special) this.special = false
     if (!t && st.code === 'police' && this.list.length) {
       // Записан только гимн: между часами эфир молчит, в начале часа гимн звучит снова.
       this.onTrack?.(undefined)
@@ -74,9 +90,15 @@ const speaker = {
     el.play().catch(() => { this.stop(); this.onFail?.() })
     this.onTrack?.(t)
   },
-  stop(): void {
+  /** Тишина без забывания станции: запись на паузе, эфир Бюро выключен. */
+  halt(): void {
     clearTimeout(this.wait)
     this.el?.pause()
+    this.air?.stop()
+    this.air = undefined
+  },
+  stop(): void {
+    this.halt()
     this.st = undefined
     this.onTrack?.(undefined)
   },
@@ -86,23 +108,51 @@ function useMusic(st: Station | undefined) {
   const list = useMemo(() => (st ? tracksOf(st) : []), [st])
   const [on, setOn] = useState(false)
   const [track, setTrack] = useState<Track>()
+  const [slot, setSlot] = useState<Slot>()
+  const live = st?.kind === 'бюро'
   useEffect(() => {
     speaker.onTrack = setTrack
+    speaker.onSlot = setSlot
     speaker.onFail = () => setOn(false)
-    return () => { speaker.stop(); speaker.onTrack = undefined; speaker.onFail = undefined }
+    return () => { speaker.stop(); speaker.onTrack = undefined; speaker.onSlot = undefined; speaker.onFail = undefined }
   }, [])
   // Станция сменилась на ходу (другое место, переворот, переезд) или радио выключили — динамик следом.
   useEffect(() => {
-    if (on && st && list.length) speaker.tune(st, list)
+    if (on && st && (list.length || live)) speaker.tune(st, list)
     else speaker.stop()
-  }, [on, st, list])
+  }, [on, st, list, live])
   const toggle = () => {
     if (on) { setOn(false); speaker.stop(); return }
     if (!st) return
     setOn(true)
     speaker.tune(st, list) // прямо в нажатии
   }
-  return { has: list.length > 0, on, toggle, track }
+  return { has: list.length > 0 || live, on, toggle, track, slot: live && on ? slot : undefined }
+}
+
+/** Свежая сводка для служебной волны: строки без «бу-бу», по одной на передачу. */
+function useBureauNews(key: string): void {
+  useEffect(() => { speaker.news = key ? key.split('\n') : [] }, [key])
+}
+
+/** Особые поводы, что уже прозвучали в этой партии (по номеру партии): раз на повод (Август, 07.12). */
+const SPECIAL_KEY = 'zhizn.radio.special.v1'
+function useSpecial(s: GameState, p: Player): void {
+  const key = specialMoments(s, p).join('|')
+  const seed = s.config.seed
+  useEffect(() => {
+    const now = key ? key.split('|') : []
+    if (!now.length) return
+    let done: { seed: number; moments: string[] } = { seed, moments: [] }
+    try {
+      const x = JSON.parse(localStorage.getItem(SPECIAL_KEY) ?? 'null') as typeof done | null
+      if (x?.seed === seed) done = x
+    } catch { /* без памяти */ }
+    const fresh = now.filter((m) => !done.moments.includes(m))
+    if (!fresh.length) return
+    speaker.special = true
+    try { localStorage.setItem(SPECIAL_KEY, JSON.stringify({ seed, moments: [...done.moments, ...fresh] })) } catch { /* без памяти */ }
+  }, [key, seed])
 }
 
 // ── Шкала настройки ────────────────────────────────────────────────────
@@ -111,6 +161,8 @@ const at = (st: Station) => `${(dialAt(st) * 100).toFixed(1)}%`
 const MARKS = [88, 92, 96, 100, 104, 108]
 
 function airText(r: DialRow, tale: boolean): string {
+  if (r.st.kind === 'бюро') return 'везде и всегда'
+  if (r.st.kind === 'культура' && r.air === 'нет в мире') return 'только в мультикультурной стране'
   if (r.air === 'дома') return 'твоя страна'
   if (r.air === 'нет в мире') return 'такого строя нет в мире'
   if (r.air === 'глушат') return 'глушат'
@@ -167,14 +219,18 @@ export function Radio({ s, p }: { s: GameState; p: Player }) {
   const st = tuned(t, knob.code)
   const off = !!knob.off || !st
   const music = useMusic(off ? undefined : st)
+  useSpecial(s, p)
   const [dial, setDial] = useState(false)
-  const text = st ? bulletin(wires(s.log), st, jammedNews(s, p)) : ''
+  const ws = wires(s.log)
+  useBureauNews(bureauNews(ws).join('\n'))
+  // Служебная волна: в строке — точки и тире того, что сейчас в эфире, и расшифровка.
+  const text = music.slot ? `${toMorse(music.slot.text)} — ${music.slot.kind === 'шифровка' ? 'шифровка' : 'расшифровка'}: ${music.slot.text}` : st ? bulletin(ws, st, jammedNews(s, p)) : ''
   return (
     <div className={'mk-radio g-radio' + (off ? ' off' : '')}>
       <button className="g-radio-tune" onClick={() => setDial(true)} aria-label="шкала настройки радио">
         <span className="mk-grille" />
         <span className="g-radio-body">
-          <small>{off || !st ? 'Общая волна · выключено' : `«${st.name}» · ${st.freq} · ${music.track ? `♪ ${music.track.title}` : st.genre}`}</small>
+          <small>{off || !st ? 'Общая волна · выключено' : `«${st.name}» · ${st.freq} · ${music.slot ? '▪ передаёт' : music.track ? `♪ ${music.track.title}` : st.genre}`}</small>
           <span className="mk-ticker">{!off && <span key={text} style={{ animationDuration: `${Math.max(18, Math.round(text.length * 0.13))}s` }}>{text}</span>}</span>
         </span>
       </button>

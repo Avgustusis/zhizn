@@ -301,7 +301,7 @@ export function* turmoil(g: G, c: Country, oldDom: Cls, sides: Map<number, Side>
   }
   if (state.stability !== undefined) c.stability = state.stability
   // Смена власти даёт право бегства.
-  for (const p of inCountry(g, c.id)) if (!p.inst && p.seg >= 2) yield* flight(g, p)
+  for (const p of inCountry(g, c.id)) if (!p.inst && p.seg >= 2) yield* flight(g, p, `${c.name}: смена власти — теперь ${c.ideology}`)
 }
 
 const sideKey = (s: NonNullable<Ctx['side']>) => (s === 'победители' ? 'win' : s === 'проигравшие' ? 'lose' : 'neutral')
@@ -464,8 +464,9 @@ function* countryRule(g: G, rule: string, arg: string | undefined, ctx: Ctx, pai
 // ── Бегство ─────────────────────────────────────────────────────────────
 
 /** Право бегства (война, чистка, голод, смена власти): бежать сейчас — бесплатно, в любую страну, даже враждебную. */
-export function* flight(g: G, p: Player): Flow {
+export function* flight(g: G, p: Player, why?: string): Flow {
   if (!p.alive || p.inst || p.seg < 2) return
-  yield* emigrate(g, p, { kind: 'бегство', optional: true })
+  const reason = `Право бегства: ${why ?? 'в стране беда'}. Бежать можно сейчас — бесплатно, без границы, в любую страну, даже враждебную; или остаться.`
+  yield* emigrate(g, p, { kind: 'бегство', optional: true, why: reason })
 }
 

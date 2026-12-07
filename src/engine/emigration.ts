@@ -31,6 +31,8 @@ export interface EmigrateOptions {
   optional?: true
   /** Сюда пишется, что игрок выбрал «остаться» (ход: вернуться к выбору хода, Август 06.12). */
   report?: { stayed?: true }
+  /** Почему предлагают уехать (право бегства): показывается над вопросом (Август, 07.12). */
+  why?: string
 }
 
 // ── Культурная дистанция ────────────────────────────────────────────────
@@ -177,7 +179,10 @@ export function* emigrate(g: G, p: Player, o: EmigrateOptions = {}): Flow<boolea
   const options = (o.dest !== undefined ? [o.dest] : others).map(describeDest)
   // Ни на одну страну не хватает денег — переезд не состоится.
   if (!options.some((x) => !x.off)) { say(g, p, 'уехать не на что'); return false }
-  const choice = yield* ask(g, p, 'эмиграция', kind === 'бегство' ? 'Бежать: куда?' : 'Куда уехать?', [...options, ...(o.optional || o.dest === undefined ? [{ id: 'нет', label: 'остаться', ...(draftOutlook(g, p) ? { note: draftOutlook(g, p) } : {}) }] : [])], { force: true })
+  const stay = o.optional || o.dest === undefined ? [{ id: 'нет', label: 'остаться', ...(draftOutlook(g, p) ? { note: draftOutlook(g, p) } : {}) }] : []
+  // Бегство: «остаться» — первым, над странами (Август, 07.12); причина — плашкой над вопросом.
+  const list = kind === 'бегство' ? [...stay, ...options] : [...options, ...stay]
+  const choice = yield* ask(g, p, 'эмиграция', kind === 'бегство' ? 'Бежать: куда?' : 'Куда уехать?', list, { force: true, ...(o.why ? { why: o.why } : {}) })
   if (choice === 'нет') { if (o.report) o.report.stayed = true; return false }
   const dest = Number(choice)
   const c = g.s.world.countries[dest]

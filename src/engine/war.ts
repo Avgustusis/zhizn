@@ -782,7 +782,7 @@ export function* warWorldEnd(g: G): Flow {
     if (g.s.war !== w) return
     if (sideOf(w, p.country) !== undefined) yield* draftCheck(g, p)
     if (!p.inst) yield* volunteerAsk(g, p)
-    if (alive(p) && !p.inst && sideOf(w, p.country) !== undefined) yield* flight(g, p)
+    if (alive(p) && !p.inst && sideOf(w, p.country) !== undefined) yield* flight(g, p, `${g.s.world.countries[p.country].name} воюет${w.kind === 'мировая' ? ' — мировая война' : ''}`)
   }
   if (g.s.war === w && !soldiers(g, w).length) yield* instant(g, w)
 }

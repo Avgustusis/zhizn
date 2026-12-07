@@ -251,6 +251,8 @@ export type Cond =
   | { rule: string }
   | { citizen: boolean }
   | { working: boolean }
+  /** Лёг в психбольницу сам («Тихий дом», 06.12). */
+  | { voluntary: boolean }
 
 export const Cond: z.ZodType<Cond> = z.lazy(() =>
   z.union([
@@ -366,6 +368,7 @@ export const Cond: z.ZodType<Cond> = z.lazy(() =>
     z.strictObject({ citizen: z.boolean() }),
     /** Работает (в этом отрезке ставил Стаж; подработка не в счёт) или учится (высшее, идёт Молодость). */
     z.strictObject({ working: z.boolean() }),
+    z.strictObject({ voluntary: z.boolean() }),
   ]),
 )
 

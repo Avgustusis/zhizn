@@ -253,6 +253,21 @@ uplifting worship arena rock instrumental, soaring lead guitar melody, big drums
 evening vespers, a cappella mixed choir singing wordless vowels in slow chords, deep basses, candle-lit church, 56 BPM, peaceful and sacred, ends with a soft cadence on "ah", no lyrics, no words
 ```
 
+Тяжёлые 11–13 (Август, 07.12): «Благовест» — не пацифисты; под хорал идёт пехота, а орден воюет под орган и пауэр-метал. Имён групп в промтах нет — Suno их не принимает; стиль — словами.
+
+**11 · Воинство полуночи** 🎙
+```
+symphonic power metal, cathedral pipe organ intro, massive wordless male choir chanting on vowels, galloping double-kick drums, heavy palm-muted guitars, soaring twin-guitar melody, 150 BPM, an army of holy warriors marching under a full moon, epic and triumphant, no lyrics, no words
+```
+**12 · Ладан и железо** 🎙
+```
+heavy metal hymn with church organ and incense-smoke atmosphere, mid-tempo stomping drums, crunchy rhythm guitars, wordless monk choir answering the organ, 112 BPM, armoured knights kneeling before battle, solemn and mighty, huge final chorus on "ah", no lyrics, no words
+```
+**13 · Чаша гнева** 🎙
+```
+fast symphonic power metal, thunderous organ riffs, galloping drums, wordless choir shouts "oh" and "ah", blazing guitar solo, war bells, 168 BPM, a holy order charging into the night, fierce and glorious, no lyrics, no words
+```
+
 ### 98,6 «Трудовая заря» — Госсоциализм · папка `statesoc`
 
 **01 · Утренняя смена** 🎙
@@ -513,6 +528,43 @@ fiery flamenco-rumba instrumental, fast rasgueado guitar, cajon, palmas handclap
 dusty frontier folk instrumental, banjo, harmonica, acoustic guitar, upright bass, light snare, 108 BPM, a wagon road with no end and no master, free and hopeful, fades into the distance, no vocals
 ```
 
+### 108,0 «Служебная волна» — Бюро · папка `bureau`
+
+Станция не строя (Август, 07.12): ловится везде и всегда, диктатуры её не глушат. Записи не нужны — эфир собирается в браузере (`src/ui/game/morse.ts`, `air.ts`): морзянкой (русская азбука, 16 слов в минуту, 680 Гц) — та же сводка, что бежит строкой, только без «бу-бу»; после каждой третьей сводки — шифровка (девять: «Каппа выдвинулась к Кедру. Отчёт через 48 часов», «Гранит передал последние данные переписи по Объекту 404 «Топаз». Слежка не обнаружена», «Объект 312 «Метроном» остановлен в 06:42…» и другие); между сообщениями по кругу — метроном, часы, импульсы осциллографа, чёткие шаги по коридору, короткая ровная очередь; фоном — тихие помехи. В строке — точки и тире, ниже — расшифровка. Описание на шкале: «Статические помехи, непонятный шум, сигналы из-за Ледника». Если захочется живых записей (шаги, часы, очередь) — их можно положить сюда же, но морзянка останется живой: она передаёт свежую сводку.
+
+### 102,8 «Семь земель» — культурная станция · папка `culture`
+
+Станция не строя (Август, 07.12): ловится только в мультикультурных странах (в «Сказке» — везде); в диктатуре её глушат, как чужие, — ловит только «Радиоприёмник «Общая волна»». Семь треков по 5 минут — по одному на культуру, музыка из звуков её земли. Эшвинов в списке Августа не было — предлагаю болото на сваях в Тихий день.
+
+**01 · Эхо меловых скал** (Карвенцы)
+```
+ambient folk instrumental built from cave sounds, resonant quartz crystal tones, echoing drips in chalk caverns, deep stone resonance, slow bowed strings and soft frame drum, 66 BPM, underground gardens lit by mirrored sunlight, mysterious and serene, 5 minutes, no vocals
+```
+**02 · Плеск у плотов** (Олейцы)
+```
+ambient folk instrumental built from lake water sounds, gentle splashes against wooden rafts, creaking ropes, floating candles, zither and soft cello, 72 BPM, a floating city on a great lake at dusk, calm and tender, 5 minutes, no vocals
+```
+**03 · Лёд поёт** (Сарды)
+```
+ambient instrumental built from glacier sounds, cracking and singing ice, wind over snow, deep throat-drone-like low strings, frame drum like slow footsteps of herds, 60 BPM, nomads moving homes across a glacier under the northern lights, vast and cold, 5 minutes, no vocals
+```
+**04 · Пепельный дождь** (Веллийцы)
+```
+ambient instrumental built from volcanic island sounds, distant rumbling volcano, hot springs bubbling, warm rain falling on ash, slit drums and marimba, 78 BPM, a wedding in hot springs under a smoking mountain, warm and primal, 5 minutes, no vocals
+```
+**05 · Туман на террасах** (Тамирцы)
+```
+ambient folk instrumental built from forest and fog sounds, rustling falling leaves, birds in the mist, soft rain on tea terraces, bamboo flute and koto-like zither, 68 BPM, gardens on misty mountain terraces, gentle and hopeful, 5 minutes, no vocals
+```
+**06 · Ветер в каньоне** (Хаддры)
+```
+ambient instrumental built from canyon sounds, howling wind through red stone corridors, echoes, sand hissing, oud and low drone, sparse hand drums, 70 BPM, a labyrinth city in a canyon under the stars, ancient and vast, 5 minutes, no vocals
+```
+**07 · Тихий день на сваях** (Эшвины)
+```
+ambient instrumental built from marsh sounds, reeds in the wind, frogs and distant cranes, wooden stilts creaking, slow wind-pump turning, soft harmonium drone with long silences, 56 BPM, a city on stilts over a swamp keeping a day of silence, still and meditative, 5 minutes, no vocals
+```
+
 ## Что записано
 
 Август, 06.12.2026 — первая порция (по треку на станцию, у «Без хозяина» два); 06.12, вечер — вторая (архивы M2.1, M2.2). Suno. Обработка: громкость −16 LUFS в два прохода `loudnorm`, тишина по краям срезана, теги и обложка убраны, MP3 96 кбит/с. Треки до 4 минут не обрезаются: концовка у Suno своя.
@@ -531,6 +583,8 @@ dusty frontier folk instrumental, banjo, harmonica, acoustic guitar, upright bas
 | «Без хозяина» · `volnica` | 01 «Тачанка в степи», 02 «Костёр на заставе», 03 «Гармонь на привале» | 1:49, 3:16, 2:06 |
 
 **Две редакции «Рассвета над плотиной»** (заметка соавтора, 06.12): в архиве — «V.1» и «V.2»; V.1 положена как оркестровая (`02`), V.2 — как хоровая (`02b`) — по порядку в заметке, на слух не сверено. Если наоборот — поменять файлы местами.
+
+**Особый момент (решение Августа, 07.12).** Одна редакция — сейчас 02b, какую оставить особой, Август скажет после прослушивания — убрана из обычной ротации (`special` у станции). Она звучит один раз следующим треком «Трудовой зари», когда наступает любой повод: во всём мире остались только госсоциализм, социал-демократия и технократия в любом сочетании; кончилась мировая война; страна, где сейчас герой, сменила строй на госсоциализм. Одна партия — не больше одного раза на каждый повод (`specialMoments` в `radio.ts`; что уже сыграно — в памяти телефона по номеру партии).
 
 **Семейная пауза.** У станции поле `families` (имя файла → семья; у обеих редакций — `rassvet`), у второй редакции название — в `editions`. Трек не звучит, если трек той же семьи был среди последних 40 % длины плейлиста станции (20 треков — не раньше чем через 8 других; не меньше одного); ждущий трек пропускается, порядок остальных не меняется. Пауза общая для всех станций (`PLAYED` в `radio.ts`). «Особый момент» (одна редакция — только на рассвете мировых часов, в конце войны, в Древности или в «Итоге жизни») — за Августом; пока обе в обычной ротации.
 

@@ -83,6 +83,14 @@ export type ItemLook = { img: string } | { doc: DocKind } | { stamp: true } | { 
  * Как выглядит предмет: картинка (код по порядку в своём виде), носитель сведений («Верхи», «Дно»), штамп (стигмы,
  * отметки планшета) или ничего. spouse — сторона «Супруг(а)» у двусторонних карт партнёра; grown — выросшее малое дело.
  */
+/**
+ * Вещи, у которых картинка не по порядку данных: в папке T16 — ружьё, T17 — надел, T18 — шкаф, T19 — сигареты,
+ * T20 — настойка (Август 07.12: у «Надела на оттаявшей земле» было ружьё). Остальные — по порядку.
+ */
+const THING_ART: Record<string, string> = {
+  'Ружьё охотника': 'T16', 'Надел на оттаявшей земле': 'T17', 'Книжный шкаф': 'T18', 'Блок сигарет «Ледник»': 'T19', 'Ящик кувшинковой настойки': 'T20',
+}
+
 export function itemLook(items: Item[], name: string, opts: { spouse?: boolean; grown?: boolean } = {}): ItemLook {
   const item = items.find((x) => x.name === name)
   if (!item) return { none: true }
@@ -90,7 +98,7 @@ export function itemLook(items: Item[], name: string, opts: { spouse?: boolean; 
   const index = (pred: (x: Item) => boolean) => items.filter(pred).findIndex((x) => x.name === name)
   switch (item.kind) {
     case 'знакомый': return { img: `acquaintances/Z${pad(index((x) => x.kind === 'знакомый') + 1)}` }
-    case 'вещь': return { img: `things/T${pad(index((x) => x.kind === 'вещь') + 1)}` }
+    case 'вещь': return { img: `things/${THING_ART[name] ?? `T${pad(index((x) => x.kind === 'вещь') + 1)}`}` }
     case 'козырь': return { img: `trumps/K${pad(index((x) => x.kind === 'козырь' && x.deck === 'каталог') + 1)}` }
     case 'статус': return { img: `statuses/S${pad(index((x) => x.kind === 'статус') + 1)}` }
     case 'связь': {

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CHAR_AXES, CULTURE_AXES, SEGMENTS, STATS } from '../../data/schema.ts'
 import type { Item } from '../../data/schema.ts'
-import { profileOf } from '../../engine/cond.ts'
+import { effStat, profileOf } from '../../engine/cond.ts'
 import type { Engine } from '../../engine/engine.ts'
 import { meaningOf, meaningStatus } from '../../engine/meaning.ts'
 import type { GameState, Held, LogEvent, Player } from '../../engine/types.ts'
@@ -71,15 +71,20 @@ export function Scale({ label, value }: { label: string; value: number }) {
   )
 }
 
-/** Характеристики полными словами: 4 и меньше — красным, 5–8 — чёрным, 9 и больше — синим (Август, 04.12). */
-export function Stats({ p }: { p: Player }) {
+/**
+ * Характеристики полными словами: 4 и меньше — красным, 5–8 — чёрным, 9 и больше — синим (Август, 04.12).
+ * Красота в событиях (канон страны, болезненный вид) иная, чем в Деле, — мелко под числом: «в событиях 6».
+ */
+export function Stats({ p, beauty }: { p: Player; beauty?: number }) {
   return (
     <div className="mk-stats g-stats">
       {STATS.map((st) => {
         const v = p.stats[st]
+        const ev = st === 'Красота' && beauty !== undefined && beauty !== v ? beauty : undefined
         return (
-          <span key={st} className={p.predisp === st ? 'g-pre' : ''} title={p.predisp === st ? `${st}: предрасположенность` : st}>
+          <span key={st} className={p.predisp === st ? 'g-pre' : ''} title={ev !== undefined ? `${st}: ${v}; в событиях этой страны — ${ev} (канон красоты, здоровье)` : p.predisp === st ? `${st}: предрасположенность` : st}>
             <small>{st}</small><b className={v <= 4 ? 'lo' : v >= 9 ? 'hi' : ''}>{v}</b>
+            {ev !== undefined && <em className="g-stat-ev">в событиях {ev}</em>}
             {p.predisp === st && <i className="g-pre-mark" aria-label="предрасположенность">*</i>}
           </span>
         )
@@ -190,7 +195,7 @@ function Front({ e, p }: { e: Engine; p: Player }) {
         <Dial label="Возм." value={p.vozm} min={caps.bondage} max={vozmMax} warn={p.vozm < 0} good={p.vozm >= vozmMax / 2} />
         <Dial label="Счастье" value={p.happiness} min={0} max={10} />
       </div>
-      <Stats p={p} />
+      <Stats p={p} beauty={effStat(e.g, p, 'Красота')} />
       <div className="g-family">
         <Scale label="Сплочённость" value={p.coh} /><Scale label="Финансы" value={p.fin} /><Scale label="Положение" value={p.pos} />
       </div>

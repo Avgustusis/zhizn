@@ -17,7 +17,7 @@
 
 .g-dial-scale { position: relative; height: 48px; margin: 8px 0 10px; border-radius: 6px; background: linear-gradient(180deg, #f4e2ad, #d8b765); box-shadow: inset 0 0 14px rgba(110,70,15,.55), 0 0 22px rgba(240,189,90,.22); overflow: hidden; }
 .g-dial-scale.off { background: linear-gradient(180deg, #8d8270, #6d6353); box-shadow: inset 0 0 14px rgba(0,0,0,.5); }
-.g-dial-track { position: absolute; inset: 0 18px; }
+.g-dial-track { position: absolute; top: 0; right: 18px; bottom: 0; left: 18px; }
 .g-dial-track::before { content: ''; position: absolute; left: 0; right: 0; bottom: 16px; height: 6px; background: repeating-linear-gradient(90deg, rgba(90,69,32,.55) 0 1px, transparent 1px 5%); }
 .g-dial-track i { position: absolute; bottom: 16px; width: 2px; height: 16px; margin-left: -1px; background: rgba(90,69,32,.35); }
 .g-dial-track i.on { background: #5a4520; }

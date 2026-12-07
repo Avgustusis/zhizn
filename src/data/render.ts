@@ -80,6 +80,7 @@ export function renderCond(c: Cond): string {
   if ('rule' in c) return `действует правило «${c.rule}»`
   if ('stock' in c) return `«${c.stock}» есть на складе`
   if ('citizen' in c) return c.citizen ? 'гражданин страны' : 'не гражданин страны'
+  if ('voluntary' in c) return c.voluntary ? 'лёг сам («Тихий дом»)' : 'попал не по своей воле'
   if ('working' in c) return c.working ? 'работает или учится' : 'не работает и не учится'
   if ('span' in c) return c.span === 'lineage' ? 'только «Родословная» и «Сага»' : 'только «Биография» и «Легенда»'
   return JSON.stringify(c)

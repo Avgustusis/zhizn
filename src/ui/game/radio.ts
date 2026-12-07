@@ -9,7 +9,10 @@ import { content } from './content.ts'
 import { TRACE_OUTCOME, type Wire } from './world.ts'
 
 export interface Station {
-  ideology: Ideo
+  /** Станция строя; у служебной волны Бюро и культурной станции строя нет. */
+  ideology?: Ideo
+  /** Не строй: «бюро» — служебная волна (везде и всегда, не глушат), «культура» — только в мультикультурных странах. */
+  kind?: 'бюро' | 'культура'
   /** Имя станции рождено строем, а не страной. */
   name: string
   /** Частота, МГц, как на шкале приёмника. */
@@ -28,6 +31,8 @@ export interface Station {
   editions?: Record<string, string>
   /** Семья трека по имени файла: записи одной семьи не звучат слишком близко друг к другу (семейная пауза). */
   families?: Record<string, string>
+  /** Редакция «на особый случай»: вне обычной ротации, звучит раз на повод (Август, 07.12; см. specialMoments). */
+  special?: string
 }
 
 export const STATIONS: Station[] = [
@@ -57,7 +62,8 @@ export const STATIONS: Station[] = [
     slogan: 'Слушай и внимай',
     genre: 'хоралы, молитвенные напевы, госпел, духовный рок',
     about: 'Соборные хоры и орган, протяжный напев одинокого голоса с высокой башни, госпел с хлопками и органом, духовный рок — всё без слов, на одних гласных.',
-    tracks: ['Свет под куполом', 'Утренний призыв', 'Хвала у реки', 'Тысяча свечей', 'Шаги паломника', 'Колокол и орган', 'Воскресный хор', 'Голос с башни', 'Огонь веры', 'Вечерня'],
+    // 11–13 — тяжёлые: орган, хор и пауэр-метал — воинство веры, не пацифисты (Август, 07.12).
+    tracks: ['Свет под куполом', 'Утренний призыв', 'Хвала у реки', 'Тысяча свечей', 'Шаги паломника', 'Колокол и орган', 'Воскресный хор', 'Голос с башни', 'Огонь веры', 'Вечерня', 'Воинство полуночи', 'Ладан и железо', 'Чаша гнева'],
   },
   {
     ideology: 'Госсоциализм', name: 'Трудовая заря', freq: '98,6', code: 'statesoc',
@@ -68,6 +74,8 @@ export const STATIONS: Station[] = [
     // Две редакции «Рассвета над плотиной» (заметка соавтора, 06.12): 02 — оркестровая, 02b — хоровая.
     editions: { '02b': 'Рассвет над плотиной (хоровая редакция)' },
     families: { '02': 'rassvet', '02b': 'rassvet' },
+    // Одна редакция — только на особый случай (Август, 07.12); какая хоровая — Август скажет, пока особая — 02b.
+    special: '02b',
   },
   {
     ideology: 'Военная диктатура', name: 'Ставка', freq: '90,1', code: 'military',
@@ -106,10 +114,28 @@ export const STATIONS: Station[] = [
   },
 ]
 
+// Не строй (Август, 07.12): служебная волна Бюро и культурная станция.
+STATIONS.push(
+  {
+    kind: 'бюро', name: 'Служебная волна', freq: '108,0', code: 'bureau',
+    slogan: 'Точно. Ровно. Без имён',
+    genre: 'морзянка, метроном, импульсы',
+    about: 'Статические помехи, непонятный шум, сигналы из-за Ледника. Морзянкой — та же сводка, что бежит строкой, только без «бу-бу», и шифровки, которых никто не объяснит; между ними метроном, часы, импульсы осциллографа, шаги по коридору, короткая ровная очередь. Ловится везде и всегда: диктатуры её не глушат.',
+    tracks: [],
+  },
+  {
+    kind: 'культура', name: 'Семь земель', freq: '102,8', code: 'culture',
+    slogan: 'Земля говорит на семи языках',
+    genre: 'звуки земель семи культур',
+    about: 'Музыка семи культур из звуков их земель: эхо меловых скал и звон кварца, плеск Большого озера, треск льда на леднике, рокот вулкана и дождь по пеплу, шелест листьев в тумане террас, ветер в каньоне, болото на сваях в Тихий день. Ловится только в мультикультурных странах.',
+    tracks: ['Эхо меловых скал', 'Плеск у плотов', 'Лёд поёт', 'Пепельный дождь', 'Туман на террасах', 'Ветер в каньоне', 'Тихий день на сваях'],
+  },
+)
+
 /** Станции по шкале приёмника — от 88 до 108 МГц. */
 export const DIAL: Station[] = [...STATIONS].sort((a, b) => parseFloat(a.freq.replace(',', '.')) - parseFloat(b.freq.replace(',', '.')))
 
-export const stationOf = (ideology: Ideo | undefined): Station | undefined => STATIONS.find((st) => st.ideology === ideology)
+export const stationOf = (ideology: Ideo | undefined): Station | undefined => (ideology ? STATIONS.find((st) => st.ideology === ideology) : undefined)
 export const stationByCode = (code: string | undefined): Station | undefined => STATIONS.find((st) => st.code === code)
 
 /** Где станция на шкале: 0 — 88 МГц, 1 — 108 МГц. */
@@ -147,6 +173,13 @@ export function tunerOf(s: GameState, p: Player): Tuner {
   const receiver = p.items.some((h) => h.name === RADIO_ITEM)
   const locked = dictatorship && !receiver
   const rows = DIAL.map((st): DialRow => {
+    // Служебная волна Бюро — везде и всегда, её не глушат; культурная — только в мультикультурной стране (Август, 07.12).
+    if (st.kind === 'бюро') return { st, air: 'в эфире', on: true, where: [] }
+    if (st.kind === 'культура') {
+      const where = all.filter((c) => c.multicultural).map((c) => c.name)
+      const air: Air = !tale && !here?.multicultural ? 'нет в мире' : locked ? 'глушат' : 'в эфире'
+      return { st, air, on: air === 'в эфире', where }
+    }
     const where = all.filter((c) => c.ideology === st.ideology).map((c) => c.name)
     const air: Air = st === home ? 'дома' : !tale && !where.length ? 'нет в мире' : locked ? 'глушат' : 'в эфире'
     return { st, air, on: air === 'дома' || air === 'в эфире', where }
@@ -154,7 +187,7 @@ export function tunerOf(s: GameState, p: Player): Tuner {
   const rule = tale
     ? 'Вы в сказке, а не в были: радио ловит все эфиры, даже тех, которых нет в мире.'
     : locked
-      ? `${here.ideology}: чужие станции глушат — своё радио можно только выключить.`
+      ? `${here.ideology}: чужие станции глушат — слушать можно своё радио и служебную волну, её не глушит никто.`
       : dictatorship
         ? 'Диктатура глушит чужие станции, но приёмник «Общая волна» ловит то, что глушат. Слушать — под одеялом.'
         : 'Вы в были, а не в сказке, чтобы радио ловило все эфиры, даже тех, которых нет в мире.'
@@ -247,7 +280,12 @@ const same = (t: Track, last: number | string | undefined) => (typeof last === '
  * в начале каждого часа по часам телефона; между гимнами он не звучит. Если записан только гимн — после него эфир молчит
  * до следующего часа (undefined; сколько ждать — msToHour).
  */
-export function nextTrack(st: Station, list: Track[], last: number | string | undefined, now: Date, lastHour?: number, played: (string | undefined)[] = PLAYED): Track | undefined {
+export function nextTrack(st: Station, list: Track[], last: number | string | undefined, now: Date, lastHour?: number, played: (string | undefined)[] = PLAYED, special = false): Track | undefined {
+  if (!list.length) return undefined
+  // Особая редакция: по поводу — следующим треком; иначе её в ротации нет (Август, 07.12).
+  const extra = st.special ? list.find((t) => t.id === st.special) : undefined
+  if (special && extra) return extra
+  if (extra) list = list.filter((t) => t !== extra)
   if (!list.length) return undefined
   let pool = list
   if (st.code === 'police') {
@@ -264,3 +302,29 @@ export function nextTrack(st: Station, list: Track[], last: number | string | un
 
 /** Сколько миллисекунд до начала следующего часа — когда «Всё спокойно» снова играет гимн. */
 export const msToHour = (now: Date): number => 3_600_000 - ((now.getMinutes() * 60 + now.getSeconds()) * 1000 + now.getMilliseconds())
+
+// ── Особый момент (Август, 07.12) ───────────────────────────────────────
+
+/** Строи «мира социализма»: если во всём мире остались только они — особая редакция звучит. */
+const SOCIAL: Ideo[] = ['Госсоциализм', 'Социал-демократия', 'Технократия']
+export type Moment = 'мир социализма' | 'конец мировой войны' | 'страна стала госсоциализмом'
+
+/**
+ * Поводы для особой редакции, что уже наступили в этой партии: весь мир — госсоциализм, социал-демократия и технократия
+ * в любом сочетании; кончилась мировая война; страна, где сейчас герой, сменила строй на госсоциализм. Звучит раз на повод.
+ */
+export function specialMoments(s: GameState, p: Player): Moment[] {
+  const out: Moment[] = []
+  if (s.world.countries.length && s.world.countries.every((c) => SOCIAL.includes(c.ideology))) out.push('мир социализма')
+  let worldWar = false
+  for (const ev of s.log) {
+    if (ev.t !== 'мир') continue
+    if (ev.kind === 'война' && ev.text.startsWith('мировая война:')) worldWar = true
+    else if (ev.kind === 'война' && worldWar && /^(война окончена|победа:)/.test(ev.text)) { if (!out.includes('конец мировой войны')) out.push('конец мировой войны'); worldWar = false }
+    else if (ev.kind === 'власть' && ev.c === p.country && /смена (власти|режима) — Госсоциализм/.test(ev.text) && !out.includes('страна стала госсоциализмом')) out.push('страна стала госсоциализмом')
+  }
+  return out
+}
+
+/** Сводка для служебной волны: свежие строки без позывных станции и без «бу-бу». */
+export const bureauNews = (ws: Wire[], n = 6): string[] => ws.map(onAir).filter((x): x is string => !!x).slice(-n)

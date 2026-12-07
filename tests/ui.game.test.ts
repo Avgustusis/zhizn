@@ -16,6 +16,11 @@ describe('Экран партии (5б): иллюстрации', () => {
     const look = (name: string, opts = {}) => itemLook(content.items, name, opts)
     expect(look('Сосед по лестнице')).toEqual({ img: 'acquaintances/Z01' })
     expect(look('Радиоприёмник «Общая волна»')).toEqual({ img: 'things/T01' })
+    // Пять вещей сверены по картинкам (Август 07.12: у «Надела» было ружьё): каждая картинка вещей — ровно у одной вещи.
+    expect(look('Надел на оттаявшей земле')).toEqual({ img: 'things/T17' })
+    expect(look('Ружьё охотника')).toEqual({ img: 'things/T16' })
+    const things = content.items.filter((i) => i.kind === 'вещь').map((i) => (look(i.name) as { img: string }).img)
+    expect(new Set(things).size).toBe(things.length)
     expect(look('Семейные сбережения')).toEqual({ img: 'trumps/K01' })
     expect(look('Знакомый врач')).toEqual({ img: 'trumps/K02' })
     expect(look('Надёжный')).toEqual({ img: 'links/C01' })

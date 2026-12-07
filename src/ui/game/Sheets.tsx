@@ -440,6 +440,8 @@ export function AskForm({ s, req, onAnswer, children }: { s: GameState; req: Req
         {art && <img className="g-meet-art" src={artUrl(art)} alt="" />}
         {meet && <p className="g-ask-what">{meet.b.name} · {quoted(meet.m.title)} <small className="g-muted">{meet.b.ring}</small></p>}
         {action && <p className="g-ask-what">{capital(glyphText(action.label))}</p>}
+        {/* Почему спрашивают (право бегства: смена власти, война, карта) — до вопроса (Август, 07.12). */}
+        {req.why && <p className="g-ask-why" role="note">{capital(glyphText(req.why))}</p>}
         <p className="g-ask-q"><Rich text={capital(meet ? `${meet.m.text} Как поступаешь?` : req.text)} /></p>
         {meet?.m.acquaintance && <p className="g-meet-acq">📇 После ответа — бросок на знакомого: d6 {acq.acqFrom - (meet.b.ring === 'центр' ? acq.acqCenterBonus : 0)}–6.</p>}
         {children}

@@ -47,7 +47,7 @@
 .g-youth-banner { flex: none; display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 6px; padding: 7px 10px; font: 700 14px var(--serif); color: #3b3350; text-align: left; background: #efeaf5; border: 1.5px solid #5E5470; border-radius: 3px; cursor: pointer; }
 .g-youth-banner small { margin-left: auto; font: 11px var(--mono); color: #5E5470; }
 .g-city-wrap { position: relative; flex: 1; min-height: 200px; background: #d9d0bd; border: 1.5px solid var(--ink); }
-.g-city { position: absolute; inset: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; cursor: grab; user-select: none; -webkit-user-select: none; }
+.g-city { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; cursor: grab; user-select: none; -webkit-user-select: none; }
 .g-city-size { position: relative; }
 .g-city-map { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #EAE3D3; }
 .g-zoom { position: absolute; right: 6px; bottom: 6px; z-index: 3; display: flex; flex-direction: column; gap: 4px; }
@@ -62,23 +62,23 @@
 .g-ring-label { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 1px 9px; font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; background: inherit; border-radius: 9px; }
 
 /* Город между лавками */
-.g-decor { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; text-align: center; border-radius: 6px; color: #4A4A55; }
+.g-decor { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; text-align: center; border-radius: 6px; color: #4A4A55; box-shadow: inset 0 0 0 4px var(--edge, #c9bfa8); }
 .g-decor span { padding: 1px 6px; font: 700 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; background: rgba(251,248,241,.85); border-radius: 2px; }
 .g-decor small { margin-top: 5px; padding: 1px 5px; font: 10px/1.3 var(--sans); background: rgba(251,248,241,.78); }
-.g-decor.d-houses { background: conic-gradient(from 90deg at 5px 5px, transparent 90deg, #cbbfa6 0) 0 0 / 26px 22px, #e2d9c6; }
-.g-decor.d-blocks { background: conic-gradient(from 90deg at 6px 6px, transparent 90deg, #d2c6ae 0) 0 0 / 32px 38px, #ece4d3; }
+.g-decor.d-houses { --edge: #cbbfa6; background: conic-gradient(from 90deg at 5px 5px, transparent 90deg, #cbbfa6 0) center / 26px 22px, #e2d9c6; }
+.g-decor.d-blocks { --edge: #d2c6ae; background: conic-gradient(from 90deg at 6px 6px, transparent 90deg, #d2c6ae 0) center / 32px 38px, #ece4d3; }
 .g-decor.d-stadium { background: radial-gradient(ellipse 44% 36% at 50% 50%, #7e9a5e 0 64%, #fbf8f1 65% 67%, #c06c4c 68% 86%, transparent 87%), #ddd5c3; }
-.g-decor.d-plant { background: repeating-linear-gradient(45deg, #b9b3a6 0 6px, #cfc9bc 6px 12px); }
-.g-decor.d-forest { background: radial-gradient(circle, #6f8a52 0 6px, transparent 7px) 0 0 / 18px 18px, radial-gradient(circle, #86a066 0 5px, transparent 6px) 9px 9px / 18px 18px, #cdd6b4; }
+.g-decor.d-plant { --edge: #a9a294; background: repeating-linear-gradient(45deg, #b9b3a6 0 6px, #cfc9bc 6px 12px); }
+.g-decor.d-forest { --edge: #9fb07f; background: radial-gradient(circle, #6f8a52 0 6px, transparent 7px) 0 0 / 18px 18px, radial-gradient(circle, #86a066 0 5px, transparent 6px) 9px 9px / 18px 18px, #cdd6b4; }
 .g-decor.d-rail { background:
   linear-gradient(90deg, transparent calc(50% - 11px), #4a4a55 0 calc(50% - 8px), transparent 0 calc(50% + 8px), #4a4a55 0 calc(50% + 11px), transparent 0),
   repeating-linear-gradient(0deg, transparent 0 9px, #9a8466 9px 12px) center / 34px 100% no-repeat, #ddd5c3; }
-.g-decor.d-river { background: repeating-linear-gradient(172deg, #7ea3c4 0 9px, #91b4d1 9px 18px); box-shadow: inset 0 0 0 4px #c9bfa8; }
-.g-decor.d-shops { background: repeating-linear-gradient(90deg, #c46b4a 0 11px, #f3e7cf 11px 22px) top / 100% 16px no-repeat, conic-gradient(from 90deg at 4px 4px, transparent 90deg, #d3c3a5 0) 0 16px / 24px 24px, #ebe2cf; }
-.g-decor.d-square { background: radial-gradient(circle, #c9bda5 0 24px, #b3a688 25px 28px, transparent 29px), repeating-conic-gradient(#ece5d4 0 25%, #e0d7c3 0 50%) 0 0 / 16px 16px; }
+.g-decor.d-river { background: repeating-linear-gradient(172deg, #7ea3c4 0 9px, #91b4d1 9px 18px); }
+.g-decor.d-shops { --edge: #d3c3a5; background: repeating-linear-gradient(90deg, #c46b4a 0 11px, #f3e7cf 11px 22px) top / 100% 16px no-repeat, conic-gradient(from 90deg at 4px 4px, transparent 90deg, #d3c3a5 0) 0 16px / 24px 24px, #ebe2cf; }
+.g-decor.d-square { --edge: #c9bda5; background: radial-gradient(circle, #c9bda5 0 24px, #b3a688 25px 28px, transparent 29px), repeating-conic-gradient(#ece5d4 0 25%, #e0d7c3 0 50%) 0 0 / 16px 16px; }
 
 /* Плитки лавок */
-.g-tile { position: absolute; width: 100px; height: 120px; display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: center; font-family: var(--sans); color: var(--ink); background: #FBF8F1; border: 1.5px solid var(--band); border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,.25); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.g-tile { position: absolute; width: 136px; height: 132px; display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: center; font-family: var(--sans); color: var(--ink); background: #FBF8F1; border: 1.5px solid var(--band); border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,.25); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .g-tile.r-out { --band: #6F6253; }
 .g-tile.r-mid { --band: #2F4A6B; }
 .g-tile.r-core { --band: #B8862F; }
@@ -93,7 +93,7 @@
 .g-tile-pic { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #d8cfbd; box-shadow: 0 0 0 .75px rgba(251, 248, 241, .92); }
 .g-tile-pic img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .g-tile-pic i { display: grid; place-items: center; height: 100%; font: 700 32px var(--serif); font-style: normal; color: #fff; opacity: .45; }
-.g-tile-sign { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; margin-left: 3px; border-left: .75px solid rgba(251, 248, 241, .85); color: #FBF8F1; pointer-events: none; }
+.g-tile-sign { flex: none; display: flex; align-items: center; justify-content: center; width: 19px; margin-left: 3px; border-left: .75px solid rgba(251, 248, 241, .85); color: #FBF8F1; pointer-events: none; }
 .g-tile-sign svg { display: block; overflow: visible; }
 /* Здесь работа героя: зелёный ■ на плакате, как на поле «Ход на рынке». */
 .g-tile-work { position: absolute; top: 35px; left: 6px; display: grid; place-items: center; padding: 2px; background: #FBF8F1; border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,.45); }
@@ -102,7 +102,7 @@
 .g-tile-slots { display: inline-flex; gap: 4px; }
 .g-tile-slots > span { display: inline-flex; }
 .g-tile-foot b { font: 600 10.5px var(--mono); white-space: nowrap; }
-.g-tile-meet { position: absolute; top: 34px; right: 25px; font-size: 15px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.55)); }
+.g-tile-meet { position: absolute; top: 35px; right: 27px; font-size: 15px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.55)); }
 .g-tile-meet.shut { filter: grayscale(1) opacity(.5); }
 .g-tile.s-broke .g-tile-pic img, .g-tile.s-shut .g-tile-pic img { filter: grayscale(.85); opacity: .65; }
 .g-tile.s-broke .g-tile-foot b { color: var(--red); }
@@ -113,7 +113,7 @@
 .g-tile-stamp.grey { color: #4A4A55; border-color: #4A4A55; }
 
 /* ── Лавка ────────────────────────────────────────────────────────────── */
-.g-stall { position: absolute; inset: 0; z-index: 4; overflow: auto; padding: 0 2px 8px; background: var(--paper); animation: g-stall-in .2s ease-out; }
+.g-stall { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; overflow: auto; padding: 0 2px 8px; background: var(--paper); animation: g-stall-in .2s ease-out; }
 @keyframes g-stall-in { from { transform: translateY(12px); opacity: 0; } }
 .g-stall-back { position: sticky; top: 0; z-index: 2; display: block; width: 100%; padding: 7px 4px; font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: left; color: var(--ink); background: var(--paper); border: none; border-bottom: 1px solid #c9c0ad; cursor: pointer; }
 .g-stall-art { display: block; width: 100%; aspect-ratio: 2.2 / 1; object-fit: cover; margin: 6px 0 4px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
@@ -124,7 +124,7 @@
 .g-shut .g-opt-note { color: var(--red); }
 
 /* ── Квитанция ────────────────────────────────────────────────────────── */
-.g-ticket-shade { position: absolute; inset: 0; z-index: 8; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 36px 12px 20px; background: rgba(10,10,14,.5); animation: g-mk-fade .15s; }
+.g-ticket-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 36px 12px 20px; background: rgba(10,10,14,.5); animation: g-mk-fade .15s; }
 @keyframes g-mk-fade { from { opacity: 0; } }
 .g-ticket-drop { width: 100%; max-width: 320px; filter: drop-shadow(0 10px 16px rgba(0,0,0,.45)); }
 .g-ticket-drop.inline { max-width: none; margin: 2px 0 6px 26px; width: auto; filter: drop-shadow(0 3px 6px rgba(0,0,0,.22)); }

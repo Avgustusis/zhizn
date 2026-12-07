@@ -9,10 +9,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPoi
 import type { G } from '../../engine/core.ts'
 import type { GameState, Option, Player, Request } from '../../engine/types.ts'
 import { capital, glyphText } from '../text.ts'
-import { artUrl, placeArt, placeNote, placeTitle } from './art.ts'
+import { artUrl, placeArt, placeNote } from './art.ts'
 import {
   budgetOf, buildingArt, DECOR, isMeetPick, LEGEND, LEGEND_NOTE, MAP, meetNote, placeById, priceSpan, refusal, RINGS, shortLabel, SIGN,
-  stallOfAction, stallsOf, ticketNo, TILES, tileSlots, tileState, tileTicket, VICE, warning, WORK_IDS, workTile, YOUTH,
+  redundantPlace, stallOfAction, stallsOf, stallTitle, ticketNo, TILES, tileSlots, tileState, tileTicket, VICE, warning, WORK_IDS, workTile, YOUTH,
   type Budget, type DecorKind, type Stall, type Ticket, type TileState,
 } from './city.ts'
 import { drawing, sign, type Drawing, type Scripts } from './script.ts'
@@ -237,8 +237,8 @@ function CityMap({ stalls, seat, work, onTile }: { stalls: Map<string, Stall>; s
 /** В лавке есть работа ■ (найм или своё дело — открытая, закрытая или уже сделанная в этом ходу). */
 const hasWork = (st?: Stall): boolean => !!st && [...st.options.map((o) => o.id), ...st.missing.map((m) => m.id)].some((id) => WORK_IDS.has(id) || id === 'дело')
 
-/** Вывеска письмом: столбик знаков, в пределах полосы 15 × 58 точек; линии не тоньше 0,9 точки. */
-const SIGN_BOX = { w: 15, h: 58 }
+/** Вывеска письмом: столбик знаков, в пределах полосы 16 × 64 точки; линии не тоньше 0,9 точки. */
+const SIGN_BOX = { w: 16, h: 64 }
 const signs = new Map<string, Drawing>()
 function Sign({ scripts, id, name }: { scripts: Scripts; id: string; name: string }) {
   const culture = SIGN[id]
@@ -318,8 +318,8 @@ function StallSheet({ g, p, st, pick, onBack, onTicket }: { g: G; p: Player; st:
       {youth && <p className="g-stall-about">Только в Молодости: каждое решение один раз; три жетона ◆ на вход в Молодость, одно за ход; на выходе сгорают.</p>}
       {place?.about && <p className="g-stall-about">{place.about}</p>}
       <div className="mk-options">
-        {open.map((o) => <Choice key={o.id} g={g} p={p} o={o} place={name} pick={pick} />)}
-        {shut.map((o) => <ShutRow key={o.id} label={shortLabel(o)} why={o.off!} cost={o.cost} onTap={() => onTicket(refusal(g, p, name, o.off!, o.cost?.price))} />)}
+        {open.map((o) => <Choice key={o.id} g={g} p={p} o={o} place={name} building={st.id} pick={pick} />)}
+        {shut.map((o) => <ShutRow key={o.id} label={shortLabel(o, st.id)} why={o.off!} cost={o.cost} onTap={() => onTicket(refusal(g, p, name, o.off!, o.cost?.price))} />)}
         {st.missing.map((m) => <ShutRow key={m.id} label={m.label} why={m.why} cost={{ slots: m.slots, price: 0 }} onTap={() => onTicket(refusal(g, p, name, m.why))} />)}
       </div>
       {pick.sel && !pick.done && <StampButton lines={['Принято']} onPress={pick.confirm} label="Поставить печать: принять отмеченное" />}
@@ -328,12 +328,12 @@ function StallSheet({ g, p, st, pick, onBack, onTicket }: { g: G; p: Player; st:
 }
 
 /** Открытый вариант: графа, а под отмеченной — квитанция-предупреждение, если есть риск. */
-function Choice({ g, p, o, place, pick }: { g: G; p: Player; o: Option; place: string; pick: Pick }) {
+function Choice({ g, p, o, place, building, pick }: { g: G; p: Player; o: Option; place: string; building: string; pick: Pick }) {
   const picked = pick.sel === o.id
   const warn = picked ? warning(g, p, place, o) : undefined
   return (
     <>
-      <OptionRow o={o} picked={picked} stamped={pick.done && picked} onPick={() => pick.choose(o.id)} market place={actionById(o.id.replace(/@знакомство$/, ''))?.place} />
+      <OptionRow o={o} picked={picked} stamped={pick.done && picked} onPick={() => pick.choose(o.id)} market place={redundantPlace(o, building)} />
       {warn && <TicketView t={warn} inline />}
     </>
   )
@@ -380,8 +380,8 @@ function MarketList({ g, p, req, pick, onTicket }: { g: G; p: Player; req: Reque
   for (const o of req.options) {
     if (o.id === 'конец' || o.id === 'скупка') continue
     const a = actionById(o.id.replace(/@знакомство$/, ''))
-    // Работа и своё дело — под зданием, где герой работает (как на карте); прочее — по месту из правил.
-    const place = o.id === 'знакомство' ? 'Знакомство в Городе' : a && (WORK_IDS.has(a.id) || a.id === 'дело') ? stallOfAction(g, p, a)! : a?.place ?? 'Прочее'
+    // По зданиям, как на карте (Август 07.12: «Вокзал» и «Путешествие» были разными разделами); работа — там, где работает герой.
+    const place = o.id === 'знакомство' ? 'Знакомство в Городе' : (a && stallOfAction(g, p, a)) ?? a?.place ?? 'Прочее'
     groups.set(place, [...(groups.get(place) ?? []), o])
   }
   const sell = req.options.find((o) => o.id === 'скупка')
@@ -393,18 +393,20 @@ function MarketList({ g, p, req, pick, onTicket }: { g: G; p: Player; req: Reque
         const open = list.filter((o) => !o.off)
         const shown = list.filter((o) => o.off && o.off !== 'нет денег' && SHOWN_OFF.test(o.off))
         if (!open.length && !shown.length) return null
-        const art = placeArt(place) ?? buildingArt(place)
+        const art = buildingArt(place) ?? placeArt(place)
+        const title = stallTitle(place)
+        const note = place === 'Дом культуры' ? placeNote('Обряд культуры') : undefined
         return (
           <section key={place} className="g-place">
-            <h3 className="g-place-h">{art && <img src={artUrl(art)} alt="" />}<span>{placeTitle(place)}{placeNote(place) && <small> ({placeNote(place)})</small>}</span></h3>
+            <h3 className="g-place-h">{art && <img src={artUrl(art)} alt="" />}<span>{title}{note && <small> ({note})</small>}</span></h3>
             <div className="mk-options">
-              {open.map((o) => <Choice key={o.id} g={g} p={p} o={o} place={placeTitle(place)} pick={pick} />)}
-              {shown.map((o) => <ShutRow key={o.id} label={shortLabel(o)} why={o.off!} cost={o.cost} onTap={() => onTicket(refusal(g, p, placeTitle(place), o.off!, o.cost?.price))} />)}
+              {open.map((o) => <Choice key={o.id} g={g} p={p} o={o} place={title} building={place} pick={pick} />)}
+              {shown.map((o) => <ShutRow key={o.id} label={shortLabel(o, place)} why={o.off!} cost={o.cost} onTap={() => onTicket(refusal(g, p, title, o.off!, o.cost?.price))} />)}
             </div>
           </section>
         )
       })}
-      {sell && <div className="mk-options g-sell"><Choice g={g} p={p} o={sell} place="Барахолка" pick={pick} /></div>}
+      {sell && <div className="mk-options g-sell"><Choice g={g} p={p} o={sell} place="Барахолка" building="Барахолка" pick={pick} /></div>}
       {broke.length > 0 && (
         <details className="g-closed g-broke">
           <summary>Недоступно. Нет денег ({broke.length})</summary>

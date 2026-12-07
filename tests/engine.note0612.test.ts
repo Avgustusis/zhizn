@@ -12,7 +12,10 @@ import { newCtx } from '../src/engine/cond.ts'
 import { pensionStazh } from '../src/engine/items.ts'
 import { addStazh } from '../src/engine/market.ts'
 import { playerTurn, quietHouseOption } from '../src/engine/turn.ts'
+import { flight } from '../src/engine/world.ts'
 import { aiAnswer } from '../src/engine/ai/index.ts'
+import { effStat } from '../src/engine/cond.ts'
+import { meaningStatus } from '../src/engine/meaning.ts'
 import type { Content, Ideo, Player, Request } from '../src/engine/types.ts'
 
 const real = loadContent()
@@ -21,8 +24,8 @@ function quiet(): Content {
   for (const deck of Object.keys(real.decks)) if (!['смута', 'мир'].includes(deck)) decks[deck] = [{ id: `тест.${deck}`, n: 1, title: deck, text: '', src: '', kind: 'Б', tags: [], effect: [] }]
   return { ...real, decks, actions: [], polar: [], subCodes: {} }
 }
-function lab(ideo: Ideo, over: Partial<Player> = {}): { e: Engine; p: Player } {
-  const e = new Engine(quiet(), { span: 'one', seed: 7, seats: [{ name: 'И1' }, { name: 'И2' }] }, { checkpoints: false })
+function lab(ideo: Ideo, over: Partial<Player> = {}, content: Content = quiet()): { e: Engine; p: Player } {
+  const e = new Engine(content, { span: 'one', seed: 7, seats: [{ name: 'И1' }, { name: 'И2' }] }, { checkpoints: false })
   while (e.pending && e.pending.type !== 'ход') e.answer(e.pending.options.find((o) => !o.off)!.id)
   for (const q of e.state.players) Object.assign(q, { seg: 0 })
   const p = e.state.players[0]
@@ -130,5 +133,64 @@ describe('«Тихий дом» — лечь в психбольницу сам�
     expect(aiAnswer(ai.e.g, first)).toBe('тихий дом')
     const calm = lab('Социал-демократия', { psy: -6 })
     expect(aiAnswer(calm.e.g, playerTurn(calm.e.g, calm.p).next().value as Request)).not.toBe('тихий дом')
+  })
+})
+
+describe('Ответы соавтора 07.12', () => {
+  it('лечь самому — только с Молодости: у подростков своё отделение', () => {
+    const teen = lab('Социал-демократия', { seg: 1, psy: -8 })
+    expect(quietHouseOption(teen.e.g, teen.p)).toBeUndefined()
+    const young = lab('Социал-демократия', { seg: 2, psy: -8 })
+    expect(quietHouseOption(young.e.g, young.p)?.id).toBe('тихий дом')
+  })
+
+  it('либеральная демократия: лёг сам — «Терапия или клиника» оплачена: +4 псих., выход без «Учёта», второй раз не платит', () => {
+    const content = quiet()
+    content.decks['психбольница'] = real.decks['психбольница'].filter((c) => c.title === 'Терапия или клиника')
+    const { e, p } = lab('Либеральная демократия', { psy: -6, vozm: 10 }, content)
+    drive(playerTurn(e.g, p), (r) => (r.type === 'ход' ? 'тихий дом' : undefined))
+    expect(p.vozm).toBe(7)
+    const asked = drive(playerTurn(e.g, p))
+    expect(p.inst).toBeUndefined()
+    expect(p.psy).toBe(-2)
+    // Клиника не спрашивает и не берёт −4 (после выписки — только обычные траты хода).
+    expect(asked.some((r) => r.options.some((o) => o.label === 'частная клиника'))).toBe(false)
+    expect(p.vozm).toBeGreaterThan(7 - 4)
+    expect(e.state.log.some((x) => x.t === 'текст' && x.text === 'клиника оплачена на входе')).toBe(true)
+    expect(p.items.some((h) => h.name === 'Учёт')).toBe(false)
+  })
+
+  it('технократия: добровольный пациент тянет обычную колоду — в ней «Экспериментальный метод» по фильтру идеологии', () => {
+    const card = real.decks['психбольница'].find((c) => c.title === 'Экспериментальный метод')
+    expect(card?.requires).toEqual({ ideo: ['Технократия'] })
+  })
+
+  it('пребывание в психбольнице отмечается в каждом отрезке, где человек внутри: «Учёт» отсчитывается заново', () => {
+    const { e, p } = lab('Социал-демократия', { psy: -6, seg: 3 })
+    drive(playerTurn(e.g, p), (r) => (r.type === 'ход' ? 'тихий дом' : undefined))
+    p.seg = 4
+    if (p.inst) p.inst.left = 3
+    drive(playerTurn(e.g, p))
+    expect(p.visits['психбольница']).toContain(4)
+  })
+})
+
+describe('Август 07.12: «Красота спасёт» и окно бегства', () => {
+  it('условия смысла смотрят Красоту из Дела: в ядре спортивность −1 не отнимает «Красоту 7+»', () => {
+    const { e, p } = lab('Либеральная демократия')
+    e.state.world.countries[p.country].pos = 'ядро'
+    Object.assign(p.stats, { Сила: 2, Выносливость: 2, Ловкость: 2, Красота: 7 })
+    p.meaning = { id: 'смысл.41', from: 'поиск', verdict: 0 }
+    expect(effStat(e.g, p, 'Красота')).toBe(6)
+    expect(meaningStatus(e.g, p).find((k) => k.text === 'Красота 7+')?.met).toBe(true)
+  })
+
+  it('бегство: причина — отдельной строкой, «остаться» — первым', () => {
+    const { e, p } = lab('Либеральная демократия', { seg: 3 })
+    const flow = flight(e.g, p, 'Горн: смена власти — теперь Госсоциализм')
+    const req = flow.next().value as Request
+    expect(req.text).toBe('Бежать: куда?')
+    expect(req.why).toMatch(/^Право бегства: Горн: смена власти — теперь Госсоциализм\./)
+    expect(req.options[0].id).toBe('нет')
   })
 })

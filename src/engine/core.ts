@@ -145,13 +145,14 @@ export function todo(g: G, p: Player, rule: string): void {
 export type Flow<T = void> = Generator<Request, T, string>
 
 /** Задать вопрос. Если открытый вариант один, вопрос всё равно задаётся только при force. */
-export function* ask(g: G, p: Player, type: Request['type'], text: string, options: Option[], extra: { card?: string; force?: boolean; budget?: Request['budget'] } = {}): Flow<string> {
+export function* ask(g: G, p: Player, type: Request['type'], text: string, options: Option[], extra: { card?: string; force?: boolean; budget?: Request['budget']; why?: string } = {}): Flow<string> {
   const open = options.filter((o) => !o.off)
   if (open.length === 0) throw new Error(`вопрос без вариантов: ${text}`)
   if (open.length === 1 && !extra.force) return open[0].id
   const req: Request = { n: ++g.s.asked, player: p.seat, type, text, options }
   if (extra.card) req.card = extra.card
   if (extra.budget) req.budget = extra.budget
+  if (extra.why) req.why = extra.why
   return yield req
 }
 

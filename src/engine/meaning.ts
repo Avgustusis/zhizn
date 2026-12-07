@@ -17,11 +17,14 @@ export function meaningOf(g: G, p: Player): Pick<Meaning, 'title' | 'tags' | 'co
 
 // ── Счастье ─────────────────────────────────────────────────────────────
 
+/** Условия смысла — по характеристикам из Дела (Красота без канона страны и болезни), см. Ctx.baseStats. */
+const MEAN = { ...newCtx('правило'), baseStats: true as const }
+
 /** Выполнено ли условие карты смысла сейчас. `итог` считается только в конце жизни. */
 function met(g: G, p: Player, k: Meaning['conds'][number]): boolean {
   if (k.kind === 'соб.') return !!p.achieved[JSON.stringify(k.cond)]
-  if (k.kind === 'итог') return (!p.alive || p.finished || g.s.phase === 'конец') && cond(g, p, k.cond)
-  return cond(g, p, k.cond)
+  if (k.kind === 'итог') return (!p.alive || p.finished || g.s.phase === 'конец') && cond(g, p, k.cond, MEAN)
+  return cond(g, p, k.cond, MEAN)
 }
 
 export function happinessOf(g: G, p: Player): number {
@@ -35,7 +38,7 @@ export function happinessOf(g: G, p: Player): number {
  */
 export function settle(g: G, p: Player): void {
   // «соб.»: движок с рождения помнит всё, что хоть раз выполнилось, — по всем картам смысла сразу.
-  for (const [key, c] of g.watch) if (!p.achieved[key] && cond(g, p, c)) p.achieved[key] = true
+  for (const [key, c] of g.watch) if (!p.achieved[key] && cond(g, p, c, MEAN)) p.achieved[key] = true
   const m = meaningOf(g, p)
   if (m && p.meaning && p.alive) {
     m.conds.forEach((k, i) => {
@@ -52,7 +55,7 @@ export function settle(g: G, p: Player): void {
 /** Отметить условия «на входе в отрезок» (`atEntry`), выполненные прямо сейчас. */
 export function markEntry(g: G, p: Player): void {
   const seg = segName(p)
-  for (const c of entryWatch(g)) if (c.atEntry === seg && cond(g, p, c.cond)) p.flags[entryKey(c)] = true
+  for (const c of entryWatch(g)) if (c.atEntry === seg && cond(g, p, c.cond, MEAN)) p.flags[entryKey(c)] = true
 }
 const entryCache = new WeakMap<object, Extract<Cond, { atEntry: unknown }>[]>()
 function entryWatch(g: G): Extract<Cond, { atEntry: unknown }>[] {

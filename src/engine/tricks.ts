@@ -67,7 +67,7 @@ const ANYTIME: Record<string, { when?: (g: G, p: Player) => boolean; run: (g: G,
     *run(g, p) {
       if (p.inst?.kind === 'фронт') { offFront(g, p, 'товарный вагон'); return }
       if (p.inst) { yield* leaveInst(g, p, true); say(g, p, 'товарный вагон: вышел'); return }
-      yield* emigrate(g, p, { kind: 'бегство', optional: true })
+      yield* emigrate(g, p, { kind: 'бегство', optional: true, why: 'Козырь «Товарный вагон»: уйти из страны прямо сейчас — бесплатно, без границы; или остаться.' })
     },
   },
   'Ключ к любому классу, кроме Олигархов: работа по чужому диплому': {

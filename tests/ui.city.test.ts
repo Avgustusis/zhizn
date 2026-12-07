@@ -156,9 +156,13 @@ describe('Рынок (5в-5): плитки и цены', () => {
     expect(noteWithoutCost('▲ · 2 возм. · ⚠ шанс 50%: d6 4–6 (Мера) · d6 1–2 — −1 физ.', { slots: ['▲'], price: 2 })).toBe('⚠ шанс 50%: d6 4–6 (Мера) · d6 1–2 — −1 физ.')
     expect(noteWithoutCost('■', { slots: ['■'], price: 0 })).toBeUndefined()
     expect(noteWithoutCost('бесплатно', undefined)).toBe('бесплатно')
-    expect(shortLabel({ id: 'бар', label: 'Бар: −1 возм. → +2 псих.' })).toBe('−1 возм. → +2 псих.')
-    expect(shortLabel({ id: 'притон@знакомство', label: 'Притон: −2 возм. → +4 псих. — по знакомству, без риска' })).toBe('−2 возм. → +4 псих. — по знакомству, без риска')
-    expect(shortLabel({ id: 'знакомство@Завод', label: 'Знакомство' })).toBe('Знакомство')
+    expect(shortLabel({ id: 'бар', label: 'Бар: −1 возм. → +2 псих.' }, 'Пивная')).toBe('−1 возм. → +2 псих.')
+    expect(shortLabel({ id: 'притон@знакомство', label: 'Притон: −2 возм. → +4 псих. — по знакомству, без риска' }, 'Притон')).toBe('−2 возм. → +4 псих. — по знакомству, без риска')
+    expect(shortLabel({ id: 'знакомство@Завод', label: 'Знакомство' }, 'Завод')).toBe('Знакомство')
+    // На Вокзале «Путешествие» — не лишнее слово (Август 07.12: без него путешествие на карте было не узнать).
+    const trip = content.actions.find((a) => a.place === 'Путешествие')!
+    expect(shortLabel({ id: trip.id, label: trip.label }, 'Вокзал')).toBe(trip.label)
+    expect(trip.label.startsWith('Путешествие')).toBe(true)
   })
 
   it('остаток хода из старых сохранений — по тексту вопроса', () => {

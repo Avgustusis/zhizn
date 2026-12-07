@@ -4,7 +4,8 @@ import { loadContent } from '../src/data/content.ts'
 import { IDEOLOGIES } from '../src/data/schema.ts'
 import { Engine } from '../src/engine/engine.ts'
 import type { Ideo, Player } from '../src/engine/types.ts'
-import { bulletin, DIAL, jammedNews, msToHour, nextTrack, onAir, RADIO_ITEM, STATIONS, stationByCode, tracksOf, tuned, tunerOf } from '../src/ui/game/radio.ts'
+import { bulletin, bureauNews, DIAL, jammedNews, msToHour, nextTrack, onAir, RADIO_ITEM, specialMoments, STATIONS, stationByCode, tracksOf, tuned, tunerOf } from '../src/ui/game/radio.ts'
+import { beats, CIPHERS, MORSE, slotAt, toMorse } from '../src/ui/game/morse.ts'
 import { wires } from '../src/ui/game/world.ts'
 
 const content = loadContent()
@@ -19,23 +20,27 @@ function lab(ideologies: Ideo[], start: 'dice' | 'tale' = 'dice'): { e: Engine; 
   p.country = 0
   return { e, p }
 }
-const on = (rows: ReturnType<typeof tunerOf>['rows']) => rows.filter((r) => r.on).map((r) => r.st.ideology).sort()
+/** Станции строёв, что ловятся (служебная волна Бюро и культурная — отдельно). */
+const on = (rows: ReturnType<typeof tunerOf>['rows']) => rows.filter((r) => r.on && r.st.ideology).map((r) => r.st.ideology).sort()
+const IDEO_STATIONS = STATIONS.filter((st) => st.ideology)
 
 describe('Радио «Общая волна» (5в-4): станции', () => {
-  it('десять станций — по одной на каждый строй; коды, имена и частоты разные, шкала 88–108', () => {
-    expect(STATIONS.map((st) => st.ideology).sort()).toEqual([...IDEOLOGIES].sort())
-    for (const key of ['code', 'name', 'freq'] as const) expect(new Set(STATIONS.map((st) => st[key])).size).toBe(10)
+  it('десять станций — по одной на каждый строй, плюс служебная волна Бюро и «Семь земель»; коды, имена и частоты разные, шкала 88–108', () => {
+    expect(IDEO_STATIONS.map((st) => st.ideology).sort()).toEqual([...IDEOLOGIES].sort())
+    expect(STATIONS.filter((st) => st.kind).map((st) => st.code).sort()).toEqual(['bureau', 'culture'])
+    for (const key of ['code', 'name', 'freq'] as const) expect(new Set(STATIONS.map((st) => st[key])).size).toBe(12)
     const freqs = DIAL.map((st) => parseFloat(st.freq.replace(',', '.')))
     expect(freqs).toEqual([...freqs].sort((a, b) => a - b))
     for (const f of freqs) expect(f >= 87.5 && f <= 108).toBe(true)
   })
 
-  it('имя станции рождено строем: в нём нет ни страны, ни названия строя; у каждой — десять разных треков', () => {
+  it('имя станции рождено строем: в нём нет ни страны, ни названия строя; у каждой — не меньше десяти разных треков', () => {
     const countries = content.tables.world.countries.map((c) => c.name)
-    for (const st of STATIONS) {
+    for (const st of IDEO_STATIONS) {
       for (const c of countries) expect(st.name).not.toContain(c)
-      for (const w of st.ideology.split(' ')) expect(st.name.toLowerCase()).not.toContain(w.toLowerCase().slice(0, 6))
-      expect(new Set(st.tracks).size).toBe(10)
+      for (const w of st.ideology!.split(' ')) expect(st.name.toLowerCase()).not.toContain(w.toLowerCase().slice(0, 6))
+      expect(new Set(st.tracks).size).toBe(st.tracks.length)
+      expect(st.tracks.length).toBeGreaterThanOrEqual(10)
       expect(st.slogan.length).toBeGreaterThan(5)
     }
   })
@@ -67,7 +72,10 @@ describe('Радио (5в-4): что ловит приёмник — решен�
       expect(t.rows.find((r) => r.st.code === 'techno')?.air).toBe('глушат')
       expect(t.rows.find((r) => r.st.code === 'socdem')?.air).toBe('нет в мире')
       expect(tuned(t, 'techno')?.ideology).toBe(dict)
-      expect(t.rule).toMatch(/только выключить/)
+      expect(t.rule).toMatch(/служебную волну/)
+      // Служебную волну Бюро диктатуры не глушат (Август, 07.12).
+      expect(t.rows.find((r) => r.st.code === 'bureau')?.on).toBe(true)
+      expect(tuned(t, 'bureau')?.code).toBe('bureau')
     }
   })
 
@@ -84,7 +92,7 @@ describe('Радио (5в-4): что ловит приёмник — решен�
     const { e, p } = lab(['Военная диктатура', 'Военная диктатура', 'Военная диктатура', 'Военная диктатура', 'Военная диктатура'], 'tale')
     const t = tunerOf(e.state, p)
     expect(t.locked).toBe(false)
-    expect(t.rows.filter((r) => r.on).length).toBe(10)
+    expect(t.rows.filter((r) => r.on).length).toBe(12)
     expect(t.rows.filter((r) => r.air === 'дома').map((r) => r.st.code)).toEqual(['military'])
     expect(tuned(t, 'volnica')?.code).toBe('volnica')
     expect(t.rule).toBe('Вы в сказке, а не в были: радио ловит все эфиры, даже тех, которых нет в мире.')
@@ -165,7 +173,8 @@ describe('Радио (5в-4): сводка и музыка', () => {
       const st = stationByCode(code)
       expect(st, code).toBeDefined()
       for (const f of readdirSync(`${dir}/${code}`)) {
-        expect(f, `${code}/${f}`).toMatch(/^(0[1-9]|10)[a-z]?\.(mp3|m4a|ogg|opus)$/)
+        expect(f, `${code}/${f}`).toMatch(/^(0[1-9]|1[0-9])[a-z]?\.(mp3|m4a|ogg|opus)$/)
+        expect(Number(f.slice(0, 2)), `${code}/${f}`).toBeLessThanOrEqual(st!.tracks.length)
         const id = f.replace(/\.\w+$/, '')
         if (/[a-z]$/.test(id)) expect(st!.editions?.[id], `${code}/${f}`).toBeDefined()
       }
@@ -176,7 +185,7 @@ describe('Радио (5в-4): сводка и музыка', () => {
 describe('Радио (5в-4): docs/RADIO.md', () => {
   const md = readFileSync('docs/RADIO.md', 'utf8')
 
-  it('у каждой станции — те же десять названий по порядку, у каждого — промт без слов', () => {
+  it('у каждой станции — те же названия по порядку, у каждого — промт без слов (у служебной волны записей нет)', () => {
     for (const st of STATIONS) {
       const at = md.indexOf(`папка \`${st.code}\``)
       expect(at, st.code).toBeGreaterThan(0)
@@ -184,12 +193,63 @@ describe('Радио (5в-4): docs/RADIO.md', () => {
       const titles = [...part.matchAll(/^\*\*(\d\d) · (.+?)\*\*/gm)].map((m) => [Number(m[1]), m[2]])
       expect(titles, st.code).toEqual(st.tracks.map((t, i) => [i + 1, t]))
       const prompts = [...part.matchAll(/```\n(.+)\n```/g)].map((m) => m[1])
-      expect(prompts.length, st.code).toBe(10)
+      expect(prompts.length, st.code).toBe(st.tracks.length)
       for (const pr of prompts) expect(pr, pr).toMatch(/no (vocals|lyrics|words)/)
     }
   })
 
   it('в промтах нет имён реальных песен, музыкантов, игр и людей', () => {
     expect(md).not.toMatch(/Erika|Stalker|S\.T\.A\.L\.K\.E\.R|Morricone|Makhno|Махно|Kalinka|Elvis|Beatles|Moog|Roland|TB-303|Motown/i)
+  })
+})
+
+describe('Радио 07.12: особая редакция, служебная волна Бюро, «Семь земель»', () => {
+  it('особая редакция «Рассвета» — вне ротации; по поводу звучит следующей', () => {
+    const dam = stationByCode('statesoc')!
+    const files = Object.fromEntries(['01', '02', '02b', '03'].map((f) => [`/src/assets/radio/statesoc/${f}.mp3`, f]))
+    const list = tracksOf(dam, files)
+    const now = new Date(2026, 11, 7, 12, 0)
+    const seen = new Set<string>()
+    let last: string | undefined
+    for (let i = 0; i < 12; i++) { const t = nextTrack(dam, list, last, now, undefined, [])!; seen.add(t.id); last = t.id }
+    expect([...seen].sort()).toEqual(['01', '02', '03'])
+    expect(nextTrack(dam, list, '01', now, undefined, [], true)?.id).toBe('02b')
+  })
+
+  it('поводы: весь мир — ГС, СД, технократия; конец мировой войны; страна героя стала госсоциализмом', () => {
+    const { e, p } = lab(['Госсоциализм', 'Социал-демократия', 'Технократия'])
+    expect(specialMoments(e.state, p)).toEqual(['мир социализма'])
+    const b = lab(['Либеральная демократия', 'Технократия'])
+    const c = b.e.state.world.countries[b.p.country]
+    b.e.state.log.push({ t: 'мир', kind: 'война', text: 'мировая война: А против Б; метка «Фронта» на 0' })
+    expect(specialMoments(b.e.state, b.p)).toEqual([])
+    b.e.state.log.push({ t: 'мир', kind: 'война', text: 'война окончена миром: А, Б' })
+    b.e.state.log.push({ t: 'мир', kind: 'власть', c: c.id, text: `${c.name}: смена власти — Госсоциализм; правит Народ, отчуждён Олигархи` })
+    expect(specialMoments(b.e.state, b.p)).toEqual(['конец мировой войны', 'страна стала госсоциализмом'])
+  })
+
+  it('«Семь земель» ловится только в мультикультурной стране; в «Сказке» — везде', () => {
+    const { e, p } = lab(['Либеральная демократия'])
+    e.state.world.countries[p.country].multicultural = false
+    expect(tunerOf(e.state, p).rows.find((r) => r.st.code === 'culture')?.on).toBe(false)
+    e.state.world.countries[p.country].multicultural = true
+    expect(tunerOf(e.state, p).rows.find((r) => r.st.code === 'culture')?.on).toBe(true)
+    const tale = lab(['Либеральная демократия'], 'tale')
+    tale.e.state.world.countries[tale.p.country].multicultural = false
+    expect(tunerOf(tale.e.state, tale.p).rows.find((r) => r.st.code === 'culture')?.on).toBe(true)
+  })
+
+  it('морзянка: русская азбука, тайминги по точкам; эфир — сводки и шифровки по очереди', () => {
+    expect(Object.keys(MORSE).filter((k) => /[а-я]/.test(k)).length).toBe(32)
+    expect(toMorse('СОС')).toBe('··· −−− ···')
+    expect(toMorse('да нет')).toBe('−·· ·− / −· · −')
+    expect(beats('ет')).toEqual([{ on: true, units: 1 }, { on: false, units: 3 }, { on: true, units: 3 }])
+    const news = ['Горн: смена власти', 'Аурелион: союз']
+    expect(slotAt(0, news)).toMatchObject({ kind: 'сводка', text: news[0] })
+    expect(slotAt(3, news)).toMatchObject({ kind: 'шифровка', text: CIPHERS[0] })
+    expect(slotAt(0, [])).toMatchObject({ kind: 'шифровка' })
+    expect(CIPHERS.length).toBeGreaterThanOrEqual(7)
+    expect(CIPHERS.length).toBeLessThanOrEqual(9)
+    expect(bureauNews([])).toEqual([])
   })
 })

@@ -18,14 +18,17 @@ function OpenCase({ info, onResume, onDiscard }: { info: SavedInfo; onResume: ()
   const when = info.at ? new Date(info.at).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''
   const who = info.names.map((n) => `«${splitName(n).call}»`).join(', ')
   return (
-    <article className="g-case" aria-label="незакрытое дело">
+    <article className={'g-case' + (info.over ? ' over' : '')} aria-label={info.over ? 'закрытое дело' : 'незакрытое дело'}>
       <span className="g-case-stamp">Дело<br />не закрыто</span>
-      <p className="mk-form">Бюро переписи · незакрытое дело</p>
+      {/* Партия окончена (Древность прожита), дело досмотрено — поверх «не закрыто» печать «Дело закрыто», внизу «Архив» (Август, 07.12). */}
+      {info.over && <span className="g-case-stamp closed" aria-hidden>Дело<br />закрыто</span>}
+      {info.over && <span className="g-case-archive" aria-hidden>Архив</span>}
+      <p className="mk-form">Бюро переписи · {info.over ? 'дело закрыто' : 'незакрытое дело'}</p>
       <h2 className="g-case-who">{who || 'Партия'}</h2>
       <p className="g-case-meta">{[info.mode, info.rounds ? `круг ${Math.min(info.round, info.rounds)} из ${info.rounds}` : '', info.year ? `Сч. ${info.year}` : '', info.over ? 'партия окончена' : ''].filter(Boolean).join(' · ')}</p>
       {when && <p className="g-case-when">Сохранено {when}</p>}
       <div className="g-sign">
-        <button className="mk-main" onClick={onResume}>Продолжить дело</button>
+        <button className="mk-main" onClick={onResume}>{info.over ? 'Посмотреть дело' : 'Продолжить дело'}</button>
         <button className="g-chip ghost" onClick={() => (sure ? onDiscard() : setSure(true))}>{sure ? 'Точно убрать?' : 'Убрать в архив'}</button>
       </div>
     </article>

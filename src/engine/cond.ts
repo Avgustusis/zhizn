@@ -10,6 +10,11 @@ export interface Ctx {
   tags: Tag[]
   /** Источник изменения чисел: возрастной сдвиг — только у карт, «рынок не убивает» — только у действий. */
   source: 'карта' | 'действие' | 'правило'
+  /**
+   * Условия смысла жизни: характеристики — как в Деле, без «Красоты в событии» (канон страны, болезнь). Август 07.12:
+   * при Красоте 7 в Деле «Красота 7+» в смысле не засчитывалась — в ядре спортивность давала −1.
+   */
+  baseStats?: true
   /** Колода «по полюсам». */
   polar?: boolean
   /** Бросок d6 этого уровня карты (параллельные d6 читают один бросок). */
@@ -167,7 +172,8 @@ export function cond(g: G, p: Player, c: Cond | undefined, ctx?: Ctx): boolean {
   if ('p' in c) {
     // Правило привилегий снижает порог характеристики без броска («Смекалка 7+» → 5+) на картах с его тегами.
     const priv = ctx && c.gte !== undefined && (STATS as readonly string[]).includes(c.p) && ctx.tags.some((x) => g.c.tables.privilege.tags.includes(x)) ? privilege(g, p) : 0
-    return inRange(paramValue(g, p, c.p), priv ? { ...c, gte: c.gte! - priv } : c)
+    const v = ctx?.baseStats && (STATS as readonly string[]).includes(c.p) ? p.stats[c.p as Stat] : paramValue(g, p, c.p)
+    return inRange(v, priv ? { ...c, gte: c.gte! - priv } : c)
   }
   if ('pos' in c) return c.pos.includes(country.pos)
   if ('ideo' in c) return c.ideo.some((i) => (i in IDEOLOGY_GROUPS ? (IDEOLOGY_GROUPS[i as keyof typeof IDEOLOGY_GROUPS] as readonly string[]).includes(country.ideology) : i === country.ideology))
@@ -249,6 +255,7 @@ export function cond(g: G, p: Player, c: Cond | undefined, ctx?: Ctx): boolean {
     const size = biz.b.size === 'малое' ? (biz.h.grown ? 'среднее' : 'малое') : biz.b.size === 'мафия' ? 'среднее' : biz.b.size
     return c.bizAtLeast === 'среднее' ? size !== 'малое' : size === 'крупное'
   }
+  if ('voluntary' in c) return !!p.inst?.voluntary === c.voluntary
   if ('working' in c) return ((p.visits['Стаж'] ?? []).includes(p.seg) || !!p.rules['студент']) === c.working
   if ('rule' in c) return !!p.rules[c.rule]
   if ('citizen' in c) return p.citizenship.includes(p.country) === c.citizen

@@ -271,6 +271,8 @@ function* instTurn(g: G, p: Player): Flow {
   const inst = p.inst!
   const t = g.c.tables.inst
   inst.turn += 1
+  // Пребывание идёт в счёт каждого отрезка, где человек внутри: «Учёт» и «Судимость» отсчитываются заново (07.12).
+  if (inst.kind === 'психбольница' || inst.kind === 'тюрьма') visit(p, inst.kind)
   if (inst.kind === 'кабала') {
     // Отработка: +2 возм. и по очереди −1 физ. и −1 псих.; здоровье здесь не падает ниже −9.
     const ctx = newCtx('правило')
@@ -420,12 +422,13 @@ function* perform(g: G, p: Player, a: Action, via = false): Flow {
 // ── «Тихий дом» ─────────────────────────────────────────────────────────
 
 /**
- * Лечь в психбольницу самому вместо хода (концепция, «Тотальные институты», 06.12): при психике −5 и ниже, кроме Детства.
+ * Лечь в психбольницу самому вместо хода (концепция, «Тотальные институты», 06.12): при психике −5 и ниже, с Молодости
+ * (ответы соавтора 07.12: у подростков своё отделение по общим правилам).
  * Вариант хода: цена и «Учёт» — по идеологии страны; вольница — нельзя (больниц нет, как и тюрем); не хватает денег — закрыто.
  */
 export function quietHouseOption(g: G, p: Player): { id: string; label: string; note: string; off?: string } | undefined {
   const t = g.c.tables.inst.quietHouse
-  if (p.inst || p.seg < 1 || p.psy > t.minPsy) return undefined
+  if (p.inst || p.seg < SEGMENTS.indexOf('Молодость') || p.psy > t.minPsy) return undefined
   const c = countryOf(g, p)
   const rule = t.byIdeology[c.ideology]
   const label = 'лечь в психбольницу («Тихий дом») вместо хода'
