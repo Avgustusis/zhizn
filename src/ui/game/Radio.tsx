@@ -85,7 +85,8 @@ const speaker = {
     this.halt()
     this.st = st
     this.list = list
-    this.hour = undefined
+    // Час, с которого станция играет: гимн «Всё спокойно» — когда наступит следующий.
+    this.hour = new Date().getHours()
     const sec = 1 + Math.random() * 2
     staticBurst(sec)
     if (st.kind === 'бюро') {

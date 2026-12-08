@@ -11,7 +11,7 @@ import { rollFashion } from './setup.ts'
 import { businessAtEntry, money } from './market.ts'
 import { whyNot } from './explain.ts'
 import { acculturate, cheapestMove, decayStigmas, deportRisk, emigrate, grewUpCitizen, naturalize, emigrationSummary } from './emigration.ts'
-import { backToFront, frontTurn, volunteerAsk, volunteerSides } from './war.ts'
+import { backToFront, frontTurn, scenarioDraft, volunteerAsk, volunteerSides } from './war.ts'
 import { afterCard, atSegment } from './items.ts'
 import { pawn, sellable } from './life.ts'
 import { afterCardPoles, disasterMiss, familismCohesion, familismPrice } from './poles.ts'
@@ -409,7 +409,8 @@ function* perform(g: G, p: Player, a: Action, via = false): Flow {
   p.counters[`действие:${a.id}`] = (p.counters[`действие:${a.id}`] ?? 0) + 1
   if (a.place) visit(p, a.place)
   for (const l of a.log ?? []) p.counters[l] = (p.counters[l] ?? 0) + 1
-  const ctx = newCtx('действие', { card: a.id, tags: a.tags ?? [], ...(a.cap ? { cap: a.cap } : {}) })
+  // Рынок молодости — один из главных моментов жизни: его кость бросает сам игрок (Август, 08.12).
+  const ctx = newCtx('действие', { card: a.id, tags: a.tags ?? [], ...(a.cap ? { cap: a.cap } : {}), ...(a.place === 'Рынок молодости' ? { tapDie: `Рынок молодости: ${a.label}` } : {}) })
   const price = Math.max(0, priceOf(g, p, a) + (via ? 1 : 0) - (a.place === 'Путешествие' ? travelDiscount(g, p) : 0))
   if (price) addParam(g, p, 'возм', -price, ctx)
   if (via) p.rules['по знакомству'] = {}
@@ -463,6 +464,8 @@ export function* playerTurn(g: G, p: Player): Flow {
   // Отпуск по ранению: этот ход — дома, как обычный; потом обратно на «Фронт».
   const leave = p.inst?.kind === 'фронт' && p.inst.leave ? p.inst : undefined
   if (leave) { delete p.inst; say(g, p, 'отпуск по ранению: ход дома') }
+  // Режим «Война»: повестка в первый ход Молодости — ход уходит на сборы (как у добровольца).
+  if (!leave && p.skip === 0 && (yield* scenarioDraft(g, p))) { yield* endTurn(g, p); return }
   if (p.skip > 0) {
     p.skip -= 1
     say(g, p, 'ход пропущен')
@@ -488,7 +491,8 @@ export function* playerTurn(g: G, p: Player): Flow {
         : { id: 'эмиграция', label: 'эмигрировать вместо хода', note: emigrationSummary(g, p), ...broke }] : []),
       ...(volunteer.length && !declined.has('доброволец') ? [{ id: 'доброволец', label: 'уйти добровольцем на «Фронт» вместо хода' }] : []),
       ...(quiet ? [quiet] : []),
-      ...(sellable(g, p).length ? [{ id: 'скупка', label: 'продать вещь в скупку', note: 'бесплатно, ход не тратится' }] : []),
+      // На фронте, в тюрьме и в психбольнице скупки нет («как тюрьма: рынков, дохода и трат нет» — поле «Фронт»; 08.12).
+      ...(sellable(g, p).length && (!p.inst || p.inst.kind === 'кабала') ? [{ id: 'скупка', label: 'продать вещь в скупку', note: 'бесплатно, ход не тратится' }] : []),
       ...(anytimePlays(g, p).length ? [{ id: 'сыграть', label: 'сыграть карту (козырь, вещь, знакомый)', note: 'ход не тратится' }] : []),
       ...(segName(p) === 'Древность' ? [{ id: 'сиделка', label: p.rules['сиделка постоянно'] ? 'сиделка: сейчас постоянно — переключить на «сам»' : 'сиделка: сейчас «сам» — нанять постоянно', note: 'ход не тратится' }] : []),
     ], { force: true })

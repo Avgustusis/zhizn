@@ -4,7 +4,7 @@
  * галочка только отмечает, ответ — печатью «Принято» (её ставит сам игрок). Кости касанием (Август, 06.12): грани бегут
  * по случайным последовательностям, значение — та грань, что видна в миг печати «Заверено»; поле броска — внизу, в рамке нард.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { renderNodes } from '../../data/render.ts'
 import type { GameState, LogEvent, Option, Request } from '../../engine/types.ts'
 import { SrcLayout } from '../Card.tsx'
@@ -13,6 +13,7 @@ import { Rich } from '../Rich.tsx'
 import { capital, compactLines, glyphText, noteBeyondLabel, optionWords, traceChannel } from '../text.ts'
 import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, placeTitle, youthArt } from './art.ts'
 import { useChoice } from './choice.ts'
+import { sealRing, TrayContext, type Tray } from './tray.ts'
 import { buildingArt, meetingOf, noteWithoutCost } from './city.ts'
 import { lastMove, parsePart, type CardEv, type CellEv, type CheckEv, type MoveEv, type Notice } from './beats.ts'
 import { faceAt, newSpinner } from './dice.ts'
@@ -74,6 +75,7 @@ export function StampButton({ lines, tone = 'red', round, archive, onPress, labe
 
 /** Круглая синяя печать «Заверено» (Август, 06.12: «сделай печать красивее»): по кольцу — «Бюро переписи · бросок заверен», в середине — лента со словом. */
 function SealButton({ onPress, label }: { onPress: () => void; label: string }) {
+  const [top, bottom] = sealRing(useContext(TrayContext))
   return (
     <button className="g-seal-btn" onClick={(ev) => { ev.stopPropagation(); onPress() }} aria-label={label}>
       <svg className="g-seal-svg" viewBox="0 0 120 120" aria-hidden>
@@ -85,8 +87,8 @@ function SealButton({ onPress, label }: { onPress: () => void; label: string }) 
         <circle cx="60" cy="60" r="56" className="g-seal-o" />
         <circle cx="60" cy="60" r="50.5" className="g-seal-i" />
         <circle cx="60" cy="60" r="34.5" className="g-seal-i" />
-        <text className="g-seal-ring"><textPath href="#g-seal-top" startOffset="50%" textAnchor="middle">БЮРО ПЕРЕПИСИ</textPath></text>
-        <text className="g-seal-ring"><textPath href="#g-seal-bottom" startOffset="50%" textAnchor="middle">БРОСОК ЗАВЕРЕН</textPath></text>
+        <text className="g-seal-ring"><textPath href="#g-seal-top" startOffset="50%" textAnchor="middle">{top}</textPath></text>
+        <text className="g-seal-ring"><textPath href="#g-seal-bottom" startOffset="50%" textAnchor="middle">{bottom}</textPath></text>
         <rect x="5" y="47.5" width="110" height="25" rx="2" className="g-seal-band" />
         <text x="60" y="65.5" textAnchor="middle" className="g-seal-word">★ ЗАВЕРЕНО ★</text>
       </svg>
@@ -106,8 +108,71 @@ function useLeave(onDone: () => void): [boolean, () => void] {
 }
 
 /** Поле броска — в рамке, как доска нард (Август, 06.12): дерево, сукно, клинья по краям; кости — на сукне. */
+const TRAY_CLASS: Record<Tray, string> = { 'нарды': '', 'портсигар': ' t-case', 'банка': ' t-tin', 'гильза': ' t-shell' }
+
+/** Поле для костей: дома — нарды; на фронте — портсигар, консервная банка или тарелка из гильзы (tray.ts). */
 function Board({ children }: { children: ReactNode }) {
-  return <div className="g-tray"><div className="g-tray-felt">{children}</div></div>
+  const tray = useContext(TrayContext)
+  return <div className={'g-tray' + TRAY_CLASS[tray]}><div className="g-tray-felt">{tray !== 'нарды' && <TrayArt tray={tray} />}{children}</div></div>
+}
+
+/** Рисунок под костями на фронте (тянется на всё поле: прямые линии и овалы растяжку переносят). */
+function TrayArt({ tray }: { tray: Tray }) {
+  if (tray === 'портсигар') {
+    // Раскрытый трофейный портсигар: гильош на крышке, шарнир посередине, папиросы под резинкой справа.
+    return (
+      <svg className="g-tray-art" viewBox="0 0 400 140" preserveAspectRatio="none" aria-hidden>
+        <g opacity=".5" stroke="#6f6a5c" strokeWidth=".6" fill="none">
+          {Array.from({ length: 9 }, (_, i) => <ellipse key={i} cx="96" cy="70" rx={18 + i * 9} ry={10 + i * 6} />)}
+          {Array.from({ length: 12 }, (_, i) => <path key={'r' + i} d={`M8 ${10 + i * 11} Q 96 ${4 + i * 11} 190 ${10 + i * 11}`} opacity=".45" />)}
+        </g>
+        <rect x="196" y="0" width="8" height="140" fill="#8d877a" />
+        <rect x="197.5" y="0" width="2" height="140" fill="#e9e4d8" opacity=".7" />
+        {Array.from({ length: 7 }, (_, i) => (
+          <g key={'c' + i}>
+            <rect x={214 + i * 26} y="10" width="20" height="120" rx="3" fill="#f4f0e6" stroke="#cfc8b6" strokeWidth=".8" />
+            <rect x={214 + i * 26} y="10" width="20" height="30" rx="3" fill="#c98f4f" />
+            <line x1={214 + i * 26} y1="40" x2={234 + i * 26} y2="40" stroke="#a8743c" strokeWidth=".8" />
+          </g>
+        ))}
+        <rect x="206" y="64" width="192" height="9" fill="#5b4a3a" opacity=".85" />
+      </svg>
+    )
+  }
+  if (tray === 'банка') {
+    // Пустая банка из пайка: рёбра дна, крышка свёрнута на ключ у правого края, пятна масла.
+    return (
+      <svg className="g-tray-art" viewBox="0 0 400 140" preserveAspectRatio="none" aria-hidden>
+        {Array.from({ length: 6 }, (_, i) => <rect key={i} x={14 + i * 6} y={10 + i * 6} width={340 - i * 12} height={120 - i * 12} rx={22 - i * 2} fill="none" stroke="#7d8287" strokeWidth="1.2" opacity={0.55 - i * 0.06} />)}
+        <ellipse cx="120" cy="92" rx="34" ry="12" fill="#b8892f" opacity=".18" />
+        <ellipse cx="250" cy="44" rx="22" ry="8" fill="#b8892f" opacity=".14" />
+        <rect x="352" y="6" width="38" height="128" rx="16" fill="url(#g-tin-roll)" stroke="#6d7277" strokeWidth="1.2" />
+        <path d="M352 6 L352 134" stroke="#5c6166" strokeWidth="1" strokeDasharray="3 4" />
+        <path d="M371 4 l10 -2 l6 6 l-6 6 l-10 -2 z" fill="#9aa0a5" stroke="#5c6166" strokeWidth="1" />
+        <defs>
+          <linearGradient id="g-tin-roll" x1="0" x2="1">
+            <stop offset="0" stopColor="#8e9499" /><stop offset=".35" stopColor="#e2e6ea" /><stop offset=".6" stopColor="#a7adb2" /><stop offset="1" stopColor="#6f757a" />
+          </linearGradient>
+        </defs>
+      </svg>
+    )
+  }
+  // Тарелка из донца гильзы, отбитая молотком: латунь, кольцевые канавки, вмятины, клеймо.
+  return (
+    <svg className="g-tray-art" viewBox="0 0 400 140" preserveAspectRatio="none" aria-hidden>
+      <defs>
+        <radialGradient id="g-brass" cx="45%" cy="40%" r="70%">
+          <stop offset="0" stopColor="#f2d58a" /><stop offset=".55" stopColor="#c9a24c" /><stop offset=".85" stopColor="#9c7a30" /><stop offset="1" stopColor="#6e5420" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="200" cy="70" rx="194" ry="66" fill="url(#g-brass)" stroke="#5e461a" strokeWidth="2" />
+      {[150, 120, 92].map((rx, i) => <ellipse key={i} cx="200" cy="70" rx={rx} ry={rx * 0.34} fill="none" stroke="#7d5f25" strokeWidth="1.1" opacity={0.55 - i * 0.1} />)}
+      <circle cx="200" cy="70" r="13" fill="#b08a3c" stroke="#5e461a" strokeWidth="1.4" />
+      <circle cx="200" cy="70" r="5" fill="#7d5f25" />
+      {[[70, 52], [318, 96], [262, 30], [110, 104]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="9" ry="4" fill="#6e5420" opacity=".25" />)}
+      <text x="200" y="128" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="9" fill="#5e461a" opacity=".75" letterSpacing="2">122 · ПАРТИЯ 7</text>
+    </svg>
+  )
 }
 
 /** Кости, чьё значение уже решено (старые сохранения): крутятся, каждое нажатие печати «Заверено» останавливает следующую. */
@@ -172,6 +237,22 @@ function TapTray({ sides, onDone, size }: { sides: number[]; onDone: (faces: num
   )
 }
 
+/**
+ * Лист броска (папка): прибит к низу экрана, не шире экрана; если не влезает по высоте — листается внутри папки, а не
+ * весь слой (Август, 08.12: папка уезжала вниз и обрезалась справа — у слоя появлялись полосы прокрутки).
+ */
+function RollSheet({ move, onClick, children }: { move?: boolean; onClick?: () => void; children: ReactNode }) {
+  // На фронте — полевой планшет вместо картонной папки.
+  const front = useContext(TrayContext) !== 'нарды'
+  return (
+    <div className="g-overlay g-overlay-roll" onClick={onClick}>
+      <div className={'mk-roll g-roll' + (move ? ' g-move-panel' : '') + (front ? ' g-front-sheet' : '')}>
+        <div className="g-roll-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
 const moveWhere = (cell?: CellEv) => (cell ? `${cell.seg}, ${cell.n ? `клетка ${cell.n}` : `клетка «${cell.type === 'класс' ? 'Класс' : cell.type}»`}${cell.n && cell.type ? ` · ${cell.type}` : ''}` : '')
 
 /** Бросок хода: кость крутится до печати, потом — куда пришёл; дальше сам через миг (или касанием). Брошен касанием — сразу итог. */
@@ -186,13 +267,11 @@ export function MovePanel({ ev, cell, onNext }: { ev: MoveEv; cell?: CellEv; onN
   }, [shown])
   const where = moveWhere(cell)
   return (
-    <div className="g-overlay g-overlay-roll" onClick={() => { if (shown) onNext() }}>
-      <div className="mk-roll g-roll g-move-panel">
-        <p className="mk-roll-what">Ход · D{ev.die}</p>
-        {ev.tap ? <Board><Die die={ev.die} value={ev.value} size={84} /></Board> : <DiceTray dice={[{ die: ev.die, value: ev.value }]} onAll={() => setShown(true)} size={84} />}
-        {shown && <p className="g-move-to">{where ? `→ ${where}` : `${ev.value} ${ev.value === 1 ? 'шаг' : ev.value < 5 ? 'шага' : 'шагов'}`}</p>}
-      </div>
-    </div>
+    <RollSheet move onClick={() => { if (shown) onNext() }}>
+      <p className="mk-roll-what">Ход · D{ev.die}</p>
+      {ev.tap ? <Board><Die die={ev.die} value={ev.value} size={84} /></Board> : <DiceTray dice={[{ die: ev.die, value: ev.value }]} onAll={() => setShown(true)} size={84} />}
+      {shown && <p className="g-move-to">{where ? `→ ${where}` : `${ev.value} ${ev.value === 1 ? 'шаг' : ev.value < 5 ? 'шага' : 'шагов'}`}</p>}
+    </RollSheet>
   )
 }
 
@@ -253,7 +332,7 @@ export function RollPanel({ ev, onNext }: { ev: CheckEv; onNext: () => void }) {
   const total = ev.kept + ev.value + ev.mod + ev.trump
   const [shown, setShown] = useState(!!ev.tap)
   return (
-    <div className="g-overlay g-overlay-roll"><div className="mk-roll g-roll">
+    <RollSheet>
       <RollHead look={look} stat={ev.stat} />
       <RollTable look={look} dice={ev.dice.length} kept={shown ? ev.kept : undefined} total={shown ? total : undefined} />
       {ev.adv !== 0 && <p className="g-small">{ADV_NOTE(ev.adv)}</p>}
@@ -265,7 +344,7 @@ export function RollPanel({ ev, onNext }: { ev: CheckEv; onNext: () => void }) {
           <button className="mk-main" onClick={onNext}>Дальше</button>
         </div>
       )}
-    </div></div>
+    </RollSheet>
   )
 }
 
@@ -276,22 +355,31 @@ export function RollAsk({ req, onAnswer }: { req: Request; onAnswer: (id: string
   const answer = (faces: number[]) => onAnswer(faces.join(','))
   if (r.kind === 'ход') {
     return (
-      <div className="g-overlay g-overlay-roll">
-        <div className="mk-roll g-roll g-move-panel">
-          <p className="mk-roll-what">Ход · D{r.dice[0]}</p>
-          <TapTray sides={r.dice} size={84} onDone={answer} />
-        </div>
-      </div>
+      <RollSheet move>
+        <p className="mk-roll-what">Ход · D{r.dice[0]}</p>
+        <TapTray sides={r.dice} size={84} onDone={answer} />
+      </RollSheet>
+    )
+  }
+  // Кость таблицы исходов (Рынок молодости): что решается — над полем, бросает сам игрок.
+  if (r.kind === 'кость') {
+    const [where, what] = (r.what ?? '').split(': ')
+    return (
+      <RollSheet move>
+        <p className="mk-roll-what">{what ? where : 'Бросок'} · D{r.dice[0]}</p>
+        <h2 className="g-roll-die-what">{capital(what ?? where ?? '')}</h2>
+        <TapTray sides={r.dice} size={84} onDone={answer} />
+      </RollSheet>
     )
   }
   const look = lookOf(r)
   return (
-    <div className="g-overlay g-overlay-roll"><div className="mk-roll g-roll">
+    <RollSheet>
       <RollHead look={look} stat={r.stat} />
       <RollTable look={look} dice={r.dice.length} />
       {!!r.adv && <p className="g-small">{ADV_NOTE(r.adv)}</p>}
       <TapTray sides={r.dice} onDone={answer} />
-    </div></div>
+    </RollSheet>
   )
 }
 
@@ -433,16 +521,19 @@ export function AskForm({ s, req, onAnswer, children }: { s: GameState; req: Req
   const art = meet && buildingArt(meet.b.id)
   const acq = content.tables.city
   const kind = meet ? 'Знакомство в Городе' : action ? `Рынок · ${placeTitle(action.place ?? '')}` : TYPE_LABEL[req.type] ?? 'Вопрос'
+  // Повестка на фронт (режим «Война», призыв) — своим бланком: крупно «Повестка», красная полоса, печать комиссариата.
+  const draft = req.type === 'фронт' && /^Повестка/.test(req.text)
   return (
     <div className="g-overlay g-overlay-form">
-      <article className="g-form g-ask" key={req.n}>
-        <p className="mk-form">{kind} · «{who.call}»</p>
+      <article className={'g-form g-ask' + (draft ? ' g-draft-form' : '')} key={req.n}>
+        <p className="mk-form">{draft ? 'Призывная комиссия' : kind} · «{who.call}»</p>
+        {draft && <p className="g-draft-title">Повестка<span className="g-draft-stamp" aria-hidden>Призывная<br />комиссия</span></p>}
         {art && <img className="g-meet-art" src={artUrl(art)} alt="" />}
         {meet && <p className="g-ask-what">{meet.b.name} · {quoted(meet.m.title)} <small className="g-muted">{meet.b.ring}</small></p>}
         {action && <p className="g-ask-what">{capital(glyphText(action.label))}</p>}
         {/* Почему спрашивают (право бегства: смена власти, война, карта) — до вопроса (Август, 07.12). */}
         {req.why && <p className="g-ask-why" role="note">{capital(glyphText(req.why))}</p>}
-        <p className="g-ask-q"><Rich text={capital(meet ? `${meet.m.text} Как поступаешь?` : req.text)} /></p>
+        <p className="g-ask-q"><Rich text={capital(meet ? `${meet.m.text} Как поступаешь?` : draft ? req.text.replace(/^Повестка:\s*/, '') : req.text)} /></p>
         {meet?.m.acquaintance && <p className="g-meet-acq">📇 После ответа — бросок на знакомого: d6 {acq.acqFrom - (meet.b.ring === 'центр' ? acq.acqCenterBonus : 0)}–6.</p>}
         {children}
         {/* Главный вопрос рынка — экран Города (City.tsx); здесь — прочие вопросы, в том числе «Контора: какое дело открыть?». */}

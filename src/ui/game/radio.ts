@@ -95,7 +95,7 @@ export const STATIONS: Station[] = [
     ideology: 'Технократия', name: 'Импульс', freq: '107,3', code: 'techno',
     slogan: 'Будущее — по расписанию',
     genre: 'синтезатор, электро, техно, дабстеп, фонк',
-    about: 'Аналоговые синтезаторы и драм-машины, электро и техно, тяжёлый дабстеп, фонк ночных гонок — радио будущего: каким его слышали в восьмидесятые и каким его видят сейчас.',
+    about: 'Аналоговые синтезаторы и драм-машины, электро и техно, тяжёлый дабстеп, фонк ночных гонок — радио будущего, каким его видят сейчас.',
     tracks: ['Протокол рассвета', 'Ночная трасса', 'Нейросеть города', 'Индекс эффективности', 'Ускоритель частиц', 'Дрифт под эстакадой', 'Холодный сервер', 'Неоновый дождь', 'Оптимизация', 'Сигнал с орбиты'],
   },
   {
@@ -278,9 +278,10 @@ export function notePlayed(t: Track): void {
 const same = (t: Track, last: number | string | undefined) => (typeof last === 'string' ? t.id === last : t.n === last)
 
 /**
- * Следующий трек: по кругу, без повтора подряд, с семейной паузой. На «Всё спокойно» гимн (трек 1) — при включении и
- * в начале каждого часа по часам телефона; между гимнами он не звучит. Если записан только гимн — после него эфир молчит
- * до следующего часа (undefined; сколько ждать — msToHour).
+ * Следующий трек: по кругу (или вразнобой), без повтора подряд, с семейной паузой. На «Всё спокойно» гимн (трек 1) —
+ * в начале каждого часа по часам телефона (lastHour — час, с которого станция играет); между гимнами он не звучит.
+ * Если записан только гимн — он звучит при включении, потом эфир молчит до следующего часа (undefined; сколько ждать —
+ * msToHour).
  */
 export function nextTrack(st: Station, list: Track[], last: number | string | undefined, now: Date, lastHour?: number, played: (string | undefined)[] = PLAYED, special = false, shuffle?: Shuffle): Track | undefined {
   if (!list.length) return undefined
@@ -291,10 +292,12 @@ export function nextTrack(st: Station, list: Track[], last: number | string | un
   if (!list.length) return undefined
   let pool = list
   if (st.code === 'police') {
+    // Гимн — в начале каждого часа по часам телефона; при переключении станция играет, как все (Август, 08.12: «если
+    // специально на ней не сидеть, других треков не услышишь»). Пока записан только гимн — он звучит и при включении.
     const anthem = list.find((t) => t.n === 1)
     pool = list.filter((t) => t.n !== 1)
-    if (anthem && (last === undefined || lastHour !== now.getHours())) return anthem
-    if (!pool.length) return undefined
+    if (anthem && lastHour !== undefined && lastHour !== now.getHours()) return anthem
+    if (!pool.length) return anthem && last === undefined ? anthem : undefined
   }
   const recent = played.slice(-familyGap(list))
   if (shuffle) {

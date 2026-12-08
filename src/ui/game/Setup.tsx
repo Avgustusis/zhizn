@@ -41,7 +41,9 @@ const aiSeat = (): SeatConfig => ({ name: bureauName(), ai: 'normal', archetype:
 
 export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: GameConfig) => void; onResume: () => void; onDiscard: () => void; saved?: SavedInfo }) {
   const [seats, setSeats] = useState<SeatConfig[]>(() => [{ name: '' }, aiSeat()])
-  const [start, setStart] = useState<'dice' | 'tale'>('dice')
+  // «Война» (Август, 08.12) — «Быль» с режимом войны: детство и юность за минуту, в Молодости — повестка.
+  const [mode, setMode] = useState<'dice' | 'tale' | 'war'>('dice')
+  const start = mode === 'tale' ? 'tale' : 'dice'
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000))
   const [typing, setTyping] = useState<number | null>(null)
   const [signed, setSigned] = useState(false)
@@ -71,7 +73,7 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
   const sign = () => {
     if (!ready || signed) return
     setSigned(true)
-    window.setTimeout(() => onStart({ span: 'one', start, seed, seats: seats.map((x) => ({ ...x, name: x.name.trim() })) }), 650)
+    window.setTimeout(() => onStart({ span: 'one', start, seed, seats: seats.map((x) => ({ ...x, name: x.name.trim() })), ...(mode === 'war' ? { scenario: 'война' as const } : {}) }), 650)
   }
 
   return (
@@ -121,8 +123,9 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
 
         <h2 className="g-form-h">Порядок эпохи</h2>
         <div className="g-modes">
-          <label className={start === 'dice' ? 'on' : ''}><input type="radio" checked={start === 'dice'} onChange={() => setStart('dice')} /> <b>Быль</b> · «Биография»<small>Мир и рождение — по кубикам.</small></label>
-          <label className={start === 'tale' ? 'on' : ''}><input type="radio" checked={start === 'tale'} onChange={() => setStart('tale')} /> <b>Сказка</b> · «Легенда»<small>Мир собирают люди за столом по очереди, начиная с младшего; героя каждый собирает сам.</small></label>
+          <label className={mode === 'dice' ? 'on' : ''}><input type="radio" checked={mode === 'dice'} onChange={() => setMode('dice')} /> <b>Быль</b> · «Биография»<small>Мир и рождение — по кубикам.</small></label>
+          <label className={mode === 'tale' ? 'on' : ''}><input type="radio" checked={mode === 'tale'} onChange={() => setMode('tale')} /> <b>Сказка</b> · «Легенда»<small>Мир собирают люди за столом по очереди, начиная с младшего; героя каждый собирает сам.</small></label>
+          <label className={'g-mode-war' + (mode === 'war' ? ' on' : '')}><input type="radio" checked={mode === 'war'} onChange={() => setMode('war')} /> <b>Война</b> · «Фронт»<small>Мир — по кубикам. Детство и юность пролетают за минуту, в Молодости приходит повестка: страна воюет, ты — на передовой. Фронт — по полю «Фронт»: трек войны и 140 событий.</small></label>
           <label className="off"><input type="radio" disabled /> <b>Род</b> · «Родословная», «Сага»<small>Поколения — после интерфейса.</small></label>
         </div>
 

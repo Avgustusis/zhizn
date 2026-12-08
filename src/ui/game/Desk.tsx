@@ -19,6 +19,8 @@ import { Bureau } from './Bureau.tsx'
 import { Paper } from './Paper.tsx'
 import { Passport } from './Passport.tsx'
 import { DieChip } from './Sheets.tsx'
+import { FrontSheet } from './Front.tsx'
+import { frontCell } from './tray.ts'
 import './tabs.css'
 
 const caps = content.tables.caps
@@ -107,23 +109,27 @@ export function Stamp({ text, kind, big, title }: { text: string; kind: 'stigma'
 const poles = (vals: number[], axes: readonly (readonly [string, string])[]) =>
   [2, 1].flatMap((lvl) => axes.flatMap(([a, b], i) => (Math.abs(vals[i]) === lvl ? [`${vals[i] < 0 ? a : b}${lvl === 2 ? ' (сильно)' : ''}`] : [])))
 
-type Tab = 'дело' | 'журнал' | 'предметы' | 'паспорт' | 'смысл' | 'мир' | 'бюро'
+type Tab = 'фронт' | 'дело' | 'журнал' | 'предметы' | 'паспорт' | 'смысл' | 'мир' | 'бюро'
 /**
  * Вкладки: свои листы дела, газета «Мир», журнал, шкаф «Бюро». Август 04.12: «Мир» — правее «Смысла»; 06.12: «Журнал» —
  * правее «Мира» (открывают реже; 08.12 — кусочек журнала с лицевой стороны «Дела» убран).
  */
 const TABS: [Tab, string][] = [['дело', 'Дело'], ['предметы', 'Предметы'], ['паспорт', 'Паспорт'], ['смысл', 'Смысл 🔒'], ['мир', 'Мир'], ['журнал', 'Журнал'], ['бюро', 'Бюро']]
 /** Вкладки со своей бумагой: газета, паспортная книжка, шкаф. Шапка формы Ж-1 у них не нужна. */
-const OWN_PAPER: Partial<Record<Tab, string>> = { 'паспорт': 'g-sheet-pass', 'мир': 'g-sheet-news', 'бюро': 'g-sheet-bureau' }
+const OWN_PAPER: Partial<Record<Tab, string>> = { 'фронт': 'g-sheet-front', 'паспорт': 'g-sheet-pass', 'мир': 'g-sheet-news', 'бюро': 'g-sheet-bureau' }
 
 /** Личное дело (форма Ж-1). own — дело того, кто сейчас держит телефон: только ему видна вкладка «Смысл». */
 export function Dossier({ e, p, own }: { e: Engine; p: Player; own: boolean }) {
-  const [tab, setTab] = useState<Tab>('дело')
+  // На фронте первой идёт вкладка «Фронт» (08.12) и открывается сама, когда солдат туда попадает.
+  const onFront = frontCell(e.state, p) !== undefined
+  const [tab, setTab] = useState<Tab>(onFront ? 'фронт' : 'дело')
+  const [wasFront, setWasFront] = useState(onFront)
+  if (onFront !== wasFront) { setWasFront(onFront); if (onFront) setTab('фронт') }
   const strip = useRef<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement | null>(null)
   const name = splitName(p.name)
   const stamp = !p.alive ? ['Дело', 'закрыто'] : p.finished ? ['Финал', 'пройден'] : ['Дело', 'открыто']
-  const tabs = TABS.filter(([id]) => own || id !== 'смысл')
+  const tabs: [Tab, string][] = [...(onFront ? [['фронт', 'Фронт ★'] as [Tab, string]] : []), ...TABS.filter(([id]) => own || id !== 'смысл')]
   const shown = tabs.some(([id]) => id === tab) ? tab : 'дело'
   // Вкладок больше, чем влезает в телефон: выбранная прокручивается в полосе на виду, лист — к началу.
   useEffect(() => {
@@ -145,6 +151,7 @@ export function Dossier({ e, p, own }: { e: Engine; p: Player; own: boolean }) {
             <p className="mk-call">«{name.call}»</p>
           </>
         )}
+        {shown === 'фронт' && <FrontSheet s={e.state} p={p} />}
         {shown === 'дело' && <Front e={e} p={p} />}
         {shown === 'журнал' && <Journal s={e.state} p={p} all />}
         {shown === 'предметы' && <Items p={p} />}

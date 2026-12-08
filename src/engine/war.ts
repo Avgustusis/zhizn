@@ -8,7 +8,7 @@
 import { CULTURE_AXES, type FrontEvent } from '../data/schema.ts'
 import { ask, clamp, die, emit, pick, rnd, say, segName, type Flow, type G, checkDice, tapped } from './core.ts'
 import { charLean, cond, culturesOf, has, isMinority, newCtx, relation } from './cond.ts'
-import { addParam, count, enterInst, gainItem, rollDie } from './change.ts'
+import { addParam, count, enterInst, gainItem, rollDie, tapDie } from './change.ts'
 import { spend } from './checks.ts'
 import { run } from './exec.ts'
 import { arrive } from './emigration.ts'
@@ -81,22 +81,22 @@ function* attack(g: G, w: War, side: Side, p?: Player): Flow {
     nat = 6
     log(g, `«Всегда готовы»: первая атака ${own.name} — успех без броска`, p)
   } else {
-    nat = p ? rollDie(g, p, 6, 'атака') : die(g, 6)
+    nat = p ? yield* tapDie(g, p, 6, 'атака', `Фронт: в атаку — d6 ${t.attack.hit}–6, вперёд`) : die(g, 6)
     if (nat < t.attack.hit && (yield* holy(g, w, side, p, `Атака провалена (d6 = ${nat}). Перебросить d6 атаки?`))) {
-      nat = p ? rollDie(g, p, 6, 'атака: «Священная война»') : die(g, 6)
+      nat = p ? yield* tapDie(g, p, 6, 'атака: «Священная война»', 'Фронт: «Священная война» — переброс атаки') : die(g, 6)
       log(g, `«Священная война»: переброс атаки — ${nat}`, p)
     }
   }
   w.first[side] = false
   if (nat >= t.attack.hit) {
-    let st = p ? rollDie(g, p, t.attack.steps, 'шаги') : die(g, t.attack.steps)
+    let st = p ? yield* tapDie(g, p, t.attack.steps, 'шаги', `Фронт: на сколько вперёд — d${t.attack.steps}`) : die(g, t.attack.steps)
     if (RANK[own.pos] > RANK[foe.pos]) {
       w.attacks[side] += 1
       if (w.attacks[side] % 2 === 0) st = Math.max(st, die(g, t.attack.steps))
     }
-    if (p && has(g, p, 'Офицерское звание') && st <= 2) st = rollDie(g, p, t.attack.steps, 'шаги: офицер перебрасывает')
+    if (p && has(g, p, 'Офицерское звание') && st <= 2) st = yield* tapDie(g, p, t.attack.steps, 'шаги: офицер перебрасывает', `Фронт: офицер перебрасывает d${t.attack.steps}`)
     if (st <= 2 && (yield* holy(g, w, side, p, `d4 шагов = ${st}. Перебросить d4?`, st === 1))) {
-      st = p ? rollDie(g, p, t.attack.steps, 'шаги: «Священная война»') : die(g, t.attack.steps)
+      st = p ? yield* tapDie(g, p, t.attack.steps, 'шаги: «Священная война»', `Фронт: «Священная война» — переброс d${t.attack.steps}`) : die(g, t.attack.steps)
       log(g, `«Священная война»: переброс шагов — ${st}`, p)
     }
     log(g, `${p ? p.name : `хранитель за ${own.name}`}: атака ${nat} — вперёд на ${st}`, p)
@@ -145,7 +145,6 @@ function worstPhys(nodes: unknown): number {
  */
 export function declareWar(g: G, world: boolean): number[] {
   const all = g.s.world.countries
-  const t = T(g)
   const pairsOf = (r: string) => all.flatMap((a) => all.filter((b) => b.id > a.id && relation(g, a.id, b.id) === r).map((b) => [a.id, b.id] as [number, number]))
   let hostile = pairsOf('вражда')
   // Вражды нет: местная — одна случайная нейтральная пара становится враждой, мировая — две.
@@ -169,16 +168,74 @@ export function declareWar(g: G, world: boolean): number[] {
       else if (rb === 'союз' && ra !== 'союз') sides[1].push(c.id)
     }
   }
+  return members(openWar(g, sides, world, true))
+}
+
+/** Открыть войну: метка на 0, стабильность сторон (и нейтралов в мировой), строка в летописи. */
+function openWar(g: G, sides: [number[], number[]], world: boolean, declaring: boolean): War {
+  const all = g.s.world.countries
+  const t = T(g)
   g.s.wars = (g.s.wars ?? 0) + 1
   const w: War = {
     n: g.s.wars, kind: world ? 'мировая' : 'местная', sides, mark: 0, first: [true, true], holy: [true, true], siege: [0, 0], attacks: [0, 0],
-    rounds: 0, startWorldTurn: g.s.worldTurns, declaring: true,
+    rounds: 0, startWorldTurn: g.s.worldTurns, ...(declaring ? { declaring: true as const } : {}),
   }
   g.s.war = w
   for (const id of members(w)) { all[id].war = true; stab(g, all[id], world ? t.declare.world : t.declare.local) }
   if (world) for (const c of all) if (!c.war) stab(g, c, t.declare.neutral)
   emit(g, { t: 'мир', kind: 'война', text: `${world ? 'мировая война' : 'война'}: ${names(g, sides[0])} против ${names(g, sides[1])}; метка «Фронта» на 0` })
-  return members(w)
+  return w
+}
+
+// ── Режим «Война» ───────────────────────────────────────────────────────
+
+/** Враг страны для режима «Война»: с кем вражда; нет — с кем нейтралитет (станет враждой); нет и такого — любая другая. */
+function enemyOf(g: G, id: number): number | undefined {
+  const others = g.s.world.countries.filter((c) => c.id !== id)
+  const by = (r: string) => others.filter((c) => relation(g, id, c.id) === r)
+  const list = by('вражда').length ? by('вражда') : by('нейтралитет').length ? by('нейтралитет') : others
+  return list.length ? pick(g, list).id : undefined
+}
+
+/**
+ * Режим «Война» (Август, 08.12: «за все тесты не попал на фронт — надо протестировать войну»): человек, дошедший до
+ * Молодости, в первый же ход получает повестку. Страна воюет — на эту войну; война идёт без неё — добровольцем за союзника
+ * (или за ту сторону, с которой нет вражды); войны нет — страна вступает в войну со своим врагом. Отказа нет — это режим
+ * войны; выбор — рядовым или офицером (офицер читает строку «Офицер», перебрасывает d4 и теряет на 1 физ. меньше).
+ * Возвращает, ушёл ли на «Фронт» (этот ход — сборы).
+ */
+export function* scenarioDraft(g: G, p: Player): Flow<boolean> {
+  if (g.s.config.scenario !== 'война' || g.s.config.seats[p.seat]?.ai || !alive(p) || p.inst || p.rules['повестка режима']) return false
+  if (!T(g).draft.segs.includes(segNameOf(p))) return false
+  p.rules['повестка режима'] = {}
+  let w = g.s.war && g.s.war.over === undefined ? g.s.war : undefined
+  if (!w) {
+    const foe = enemyOf(g, p.country)
+    if (foe === undefined) return false
+    g.s.world.relations[`${Math.min(p.country, foe)}-${Math.max(p.country, foe)}`] = 'вражда'
+    w = openWar(g, [[p.country], [foe]], false, false)
+  }
+  let side = sideOf(w, p.country)
+  const foreign = side === undefined
+  if (side === undefined) {
+    const ally = ([0, 1] as Side[]).find((s) => w.sides[s].some((id) => relation(g, p.country, id) === 'союз'))
+    side = ally ?? ([0, 1] as Side[]).find((s) => !w.sides[s].some((id) => relation(g, p.country, id) === 'вражда')) ?? 0
+  }
+  const officer = has(g, p, 'Офицерское звание')
+  const foe = names(g, w.sides[1 - side])
+  const a = yield* ask(g, p, 'фронт', `Повестка: ${p.name}, ${foreign ? `война ${names(g, w.sides[side])} против ${foe} — добровольцем` : `${names(g, w.sides[side])} воюет против ${foe}`}. Явиться на «Фронт».`, [
+    // Звание уже есть — идёт офицером; нет — выбор.
+    ...(officer ? [] : [{ id: 'рядовым', label: 'рядовым', note: 'событие клетки — строка для всех; «Беречь себя» смягчает потери' }]),
+    { id: 'офицером', label: officer ? 'офицером («Офицерское звание»)' : 'офицером — «Офицерское звание»', note: 'строка «Офицер» в событиях; переброс d4 шагов; каждая потеря физ. на 1 меньше' },
+  ], { force: true })
+  if (a === 'офицером' && !officer) yield* gainItem(g, p, 'Офицерское звание')
+  // Сборы и учебка (решение Claude, 08.12): доходягой на фронт не приходят — иначе первая же потеря даёт комиссию,
+  // и войну, ради которой режим, не увидеть. Физ. и псих. ниже нуля подтягиваются до 0.
+  const fix = (['физ', 'псих'] as const).filter((k) => (k === 'физ' ? p.phys : p.psy) < 0)
+  for (const k of fix) addParam(g, p, k, -(k === 'физ' ? p.phys : p.psy), newCtx('правило'))
+  if (fix.length) say(g, p, 'сборы и учебка: здоровье подтянуто до 0')
+  enlist(g, p, w, side, foreign)
+  return (p.inst as Player['inst'])?.kind === 'фронт'
 }
 
 /**
@@ -347,7 +404,7 @@ export function* frontTurn(g: G, p: Player): Flow {
   // Событие клетки, где метка, — со своего края; «Разгром» не играется: защитники госсоциализма читают «Последний рубеж».
   yield* frontEvent(g, p, Math.max(cellFor(w, side), -(t.track - 1)))
   if (yield* health(g, p)) return
-  if (inst.tactic === 'беречь' && rollDie(g, p, 6, '«Беречь себя»: участок отходит на 1–2') <= t.retreatUpTo) { say(g, p, 'участок отходит'); moveMark(g, w, side, -1) }
+  if (inst.tactic === 'беречь' && (yield* tapDie(g, p, 6, '«Беречь себя»: участок отходит на 1–2', `Фронт: «Беречь себя» — d6 1–${t.retreatUpTo}, участок отходит`)) <= t.retreatUpTo) { say(g, p, 'участок отходит'); moveMark(g, w, side, -1) }
   if (w.over !== undefined) yield* endWar(g, w.over)
 }
 
@@ -355,11 +412,12 @@ export function* frontTurn(g: G, p: Player): Flow {
 function* frontEvent(g: G, p: Player, cell: number): Flow {
   const officer = has(g, p, 'Офицерское звание')
   const line = (n: number) => { const e = g.c.front.events.find((x) => x.cell === cell && x.n === n) as FrontEvent; return { e, nodes: officer && e.officer ? e.officer : e.effect } }
-  let n = rollDie(g, p, 10, 'событие фронта')
+  const where = `клетка ${cell > 0 ? '+' : ''}${cell} «${cellTitle(g, cell)}»`
+  let n = yield* tapDie(g, p, 10, 'событие фронта', `Фронт: событие — ${where}, d10`)
   let { e, nodes } = line(n)
   const w = g.s.war
   if (w && p.inst?.side !== undefined && worstPhys(nodes) <= -2 && (yield* holy(g, w, p.inst.side, p, `событие «${e.title}» (d10 = ${n}): ${e.src} Перебросить d10?`))) {
-    n = rollDie(g, p, 10, 'событие фронта: «Священная война»');
+    n = yield* tapDie(g, p, 10, 'событие фронта: «Священная война»', `Фронт: «Священная война» — переброс события, ${where}`);
     ({ e, nodes } = line(n))
   }
   emit(g, { t: 'карта', p: p.seat, id: e.id, title: e.title, deck: 'фронт' })

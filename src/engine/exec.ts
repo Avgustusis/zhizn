@@ -2,7 +2,7 @@
 import { STATS, type Node } from '../data/schema.ts'
 import { ask, countryOf, clamp, emit, say, type Flow, type G } from './core.ts'
 import { cond, cultureLean, has, type Ctx } from './cond.ts'
-import { addParam, charStep, enterInst, gainItem, leaveInst, loseItem, rollDie, setClass, setParam, statCap } from './change.ts'
+import { addParam, charStep, enterInst, gainItem, leaveInst, loseItem, rollDie, setClass, setParam, statCap, tapDie } from './change.ts'
 import { firstCheck, polesIn, previewCheck, runCheck, spend, strongIn, type CheckPreview } from './checks.ts'
 import { RULE_NOTES, runRule } from './rules.ts'
 import { frontLoss } from './war.ts'
@@ -64,7 +64,7 @@ function* runNode(g: G, p: Player, n: Node, ctx: Ctx): Flow {
   } else if ('d6' in n) {
     // Один бросок на уровень карты; исход открывает новый уровень со своим броском.
     ctx.d6 ??= {}
-    ctx.d6.value ??= rollDie(g, p, 6, 'карта')
+    if (ctx.d6.value === undefined) ctx.d6.value = ctx.tapDie ? yield* tapDie(g, p, 6, 'рынок молодости', ctx.tapDie) : rollDie(g, p, 6, 'карта')
     const v = ctx.d6.value
     for (const [range, then] of Object.entries(n.d6)) if (inRange(range, v)) yield* run(g, p, then, { ...ctx, d6: {} })
   } else if ('die' in n) {

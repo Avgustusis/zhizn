@@ -27,6 +27,8 @@ import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollAsk
 import { MarketForm } from './City.tsx'
 import { isMarket, isMeetPick } from './city.ts'
 import { Setup, type SavedInfo } from './Setup.tsx'
+import { FrontOrders } from './Front.tsx'
+import { isFrontOrder, TrayContext, trayOf } from './tray.ts'
 
 const KEY = 'zhizn.game.v1'
 
@@ -214,7 +216,20 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     const who = humans[Math.min(accepted, humans.length - 1)]
     const accept = () => {
       if (accepted + 1 < humans.length) { setAccepted(accepted + 1); return }
-      setMetrika(true); setSeen(firstTurn < 0 ? s.log.length : firstTurn)
+      setMetrika(true)
+      if (s.config.scenario !== 'война') { setSeen(firstTurn < 0 ? s.log.length : firstTurn); return }
+      // Режим «Война»: детство и юность людей проживает ИИ — до первого вопроса человеку в Молодости (повестка).
+      act((x) => {
+        if (!x) return x
+        for (let i = 0; i < 60000 && x.pending; i++) {
+          const r = x.pending
+          if (human(x, r.player) && x.state.players[r.player].seg >= 2) break
+          x.answer(aiAnswer(x.g, r, x.state.config.seats[r.player]?.ai ?? 'normal'))
+        }
+        const n = x.state.log.length
+        queueMicrotask(() => setSeen(n))
+        return x
+      })
     }
     return <div className="g-root"><div className="g-screen g-dark"><Metrika key={who.seat} e={e} p={who} onAccept={accept} /></div></div>
   }
@@ -261,10 +276,13 @@ export default function Game({ onExit }: { onExit?: () => void }) {
           {/* Пока кости не брошены, лист под полем броска не уходит в архив: «что вышло» ещё впереди. */}
           {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at < v.notice.end ? v.roll.at : undefined} />}
           {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} />}
-          {moveFirst && v.move && <MovePanel key={v.move.at} ev={v.move.ev} cell={v.move.cell} onNext={() => ack(v.move!.at)} />}
-          {v.roll && !moveFirst && <RollPanel key={v.roll.at} ev={v.roll.ev} onNext={() => ack(v.roll!.at)} />}
-          {mode === 'roll' && req && <RollAsk key={req.n} req={req} onAnswer={answer} />}
-          {mode === 'form' && req && (isMarket(req) || isMeetPick(req) ? <MarketForm s={s} g={e.g} req={req} onAnswer={answer} /> : <AskForm s={s} req={req} onAnswer={answer} />)}
+          {/* На фронте кости лежат в портсигаре, банке или тарелке из гильзы, лист броска — полевой планшет (tray.ts). */}
+          <TrayContext.Provider value={trayOf(s, me)}>
+            {moveFirst && v.move && <MovePanel key={v.move.at} ev={v.move.ev} cell={v.move.cell} onNext={() => ack(v.move!.at)} />}
+            {v.roll && !moveFirst && <RollPanel key={v.roll.at} ev={v.roll.ev} onNext={() => ack(v.roll!.at)} />}
+            {mode === 'roll' && req && <RollAsk key={req.n} req={req} onAnswer={answer} />}
+          </TrayContext.Provider>
+          {mode === 'form' && req && (isMarket(req) || isMeetPick(req) ? <MarketForm s={s} g={e.g} req={req} onAnswer={answer} /> : isFrontOrder(req) ? <FrontOrders s={s} req={req} onAnswer={answer} /> : <AskForm s={s} req={req} onAnswer={answer} />)}
           {e.over && !looking && !v.card && !v.notice && !v.roll && !v.move && <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />}
           {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
           {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}

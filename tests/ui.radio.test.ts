@@ -122,14 +122,14 @@ describe('Радио (5в-4): сводка и музыка', () => {
     expect(jammedNews(e.state, p)).toBeUndefined()
   })
 
-  it('треки — по номеру файла, с названием станции; «Всё спокойно»: гимн при включении и в начале часа', () => {
+  it('треки — по номеру файла, с названием станции; «Всё спокойно»: гимн в начале часа, при переключении — как все (08.12)', () => {
     const files = { '/src/assets/radio/police/03.mp3': 'u3', '/src/assets/radio/police/01.mp3': 'u1', '/src/assets/radio/police/02.m4a': 'u2', '/src/assets/radio/theo/07.mp3': 'x' }
     const police = stationByCode('police')!
     const list = tracksOf(police, files)
     expect(list.map((t) => [t.n, t.title, t.url])).toEqual([[1, 'Гимн', 'u1'], [2, 'Тихий вечер дома', 'u2'], [3, 'Всё хорошо', 'u3']])
     const ten = new Date(2026, 11, 4, 10, 5)
     const eleven = new Date(2026, 11, 4, 11, 0)
-    expect(nextTrack(police, list, undefined, ten)?.n).toBe(1)
+    expect(nextTrack(police, list, undefined, ten, 10)?.n).toBe(2) // переключились — не с гимна
     expect(nextTrack(police, list, 1, ten, 10)?.n).toBe(2)
     expect(nextTrack(police, list, 2, ten, 10)?.n).toBe(3)
     expect(nextTrack(police, list, 3, ten, 10)?.n).toBe(2) // гимн между часами не звучит

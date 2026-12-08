@@ -24,7 +24,7 @@ export function normalizeConfig(c: GameConfig): void {
 }
 
 /** Название режима для экрана: «Биография», «Родословная», «Легенда», «Сага». */
-export const modeName = (c: GameConfig): string => (c.start === 'tale' ? (c.span === 'lineage' ? 'Сага' : 'Легенда') : c.span === 'lineage' ? 'Родословная' : 'Биография')
+export const modeName = (c: GameConfig): string => (c.scenario === 'война' ? 'Война' : c.start === 'tale' ? (c.span === 'lineage' ? 'Сага' : 'Легенда') : c.span === 'lineage' ? 'Родословная' : 'Биография')
 
 const active = (p: Player | undefined): p is Player => !!p && p.alive && !p.finished
 

@@ -1,6 +1,6 @@
 /** Изменения состояния игрока: числа, здоровье и смерть, класс, характер, институты, предметы. */
 import { SEGMENTS, STATS, type Node } from '../data/schema.ts'
-import { ask, clamp, countryOf, die, emit, pick, say, segName, shuffle, step, todo, type Flow, type G } from './core.ts'
+import { ask, clamp, countryOf, die, emit, pick, say, segName, shuffle, step, tapped, tapRoll, todo, type Flow, type G } from './core.ts'
 import { charAxisOf, cultureLean, culturesOf, has, held, kindOf, pairOf, type Ctx, newCtx } from './cond.ts'
 import { runCheck } from './checks.ts'
 import { run } from './exec.ts'
@@ -151,6 +151,14 @@ export function death(g: G, p: Player, cause: string): void {
 export function rollDie(g: G, p: Player, n: number, why: string): number {
   const value = die(g, n)
   emit(g, { t: 'бросок', p: p.seat, die: n, value, why })
+  return value
+}
+
+/** Кость таблицы исходов, которую человек бросает сам (кости касанием); у ИИ и в симуляции — генератор, как rollDie. */
+export function* tapDie(g: G, p: Player, n: number, why: string, what: string): Flow<number> {
+  const r = yield* tapRoll(g, p, { kind: 'кость', dice: [n], what })
+  const value = r.dice[0]
+  emit(g, { t: 'бросок', p: p.seat, die: n, value, why, ...tapped(r) })
   return value
 }
 
