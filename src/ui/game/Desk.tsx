@@ -110,7 +110,7 @@ const poles = (vals: number[], axes: readonly (readonly [string, string])[]) =>
 type Tab = 'дело' | 'журнал' | 'предметы' | 'паспорт' | 'смысл' | 'мир' | 'бюро'
 /**
  * Вкладки: свои листы дела, газета «Мир», журнал, шкаф «Бюро». Август 04.12: «Мир» — правее «Смысла»; 06.12: «Журнал» —
- * правее «Мира» (открывают реже, последние строки журнала и так внизу «Дела»).
+ * правее «Мира» (открывают реже; 08.12 — кусочек журнала с лицевой стороны «Дела» убран).
  */
 const TABS: [Tab, string][] = [['дело', 'Дело'], ['предметы', 'Предметы'], ['паспорт', 'Паспорт'], ['смысл', 'Смысл 🔒'], ['мир', 'Мир'], ['журнал', 'Журнал'], ['бюро', 'Бюро']]
 /** Вкладки со своей бумагой: газета, паспортная книжка, шкаф. Шапка формы Ж-1 у них не нужна. */
@@ -199,9 +199,12 @@ function Front({ e, p }: { e: Engine; p: Player }) {
       <div className="g-family">
         <Scale label="Сплочённость" value={p.coh} /><Scale label="Финансы" value={p.fin} /><Scale label="Положение" value={p.pos} />
       </div>
-      <p className="g-line"><small>Культура</small>{cult.join(', ') || 'ровная'}</p>
-      <p className="g-line"><small>Характер</small>{chars.join(', ') || 'ровный'}</p>
-      <p className="g-line"><small>Стаж</small>{p.stazh}</p>
+      {/* Анкета (Август, 08.12: вместо кусочка журнала — поработать над видом после «Положения»). */}
+      <div className="g-traits">
+        <div className="g-trait"><small>Культура</small><span>{cult.length ? cult.map((x) => <i key={x} className="g-pole">{x}</i>) : <em>ровная</em>}</span></div>
+        <div className="g-trait"><small>Характер</small><span>{chars.length ? chars.map((x) => <i key={x} className="g-pole">{x}</i>) : <em>ровный</em>}</span></div>
+        <div className="g-trait"><small>Стаж</small><span className="g-stazh"><Tally n={p.stazh} /><b>{p.stazh}</b></span></div>
+      </div>
       {(statuses.length > 0 || stigmas.length > 0 || broke) && (
         <div className="mk-marks">
           {statuses.map((h) => <Stamp key={h.uid} text={h.name} kind="status" />)}
@@ -209,12 +212,27 @@ function Front({ e, p }: { e: Engine; p: Player }) {
           {broke && <Stamp text="Срыв" kind="stigma" title="Срыв: до конца отрезка открыты только больница, психолог, семья и Дом культуры" />}
         </div>
       )}
-      <Journal s={s} p={p} />
     </>
   )
 }
 
-/** Журнал жизни: свои строки; во вкладке — колонкой целиком, на лицевой стороне — три последние. */
+/** Стаж палочками, по пять с перечёркиванием, как отметки в табеле (до 30; дальше — только число). */
+function Tally({ n }: { n: number }) {
+  const shown = Math.min(Math.max(0, n), 30)
+  const groups = Array.from({ length: Math.ceil(shown / 5) }, (_, g) => Math.min(5, shown - g * 5))
+  return (
+    <span className="g-tally" aria-hidden>
+      {groups.map((k, g) => (
+        <svg key={g} viewBox="0 0 22 14" width="22" height="14">
+          {Array.from({ length: Math.min(k, 4) }, (_, i) => <line key={i} x1={3 + i * 4.5} y1="1.5" x2={3 + i * 4.5} y2="12.5" />)}
+          {k === 5 && <line x1="0.5" y1="11" x2="19.5" y2="3" />}
+        </svg>
+      ))}
+    </span>
+  )
+}
+
+/** Журнал жизни: свои строки, колонкой целиком (вкладка «Журнал»; с лицевой стороны убран — Август, 08.12). */
 export function Journal({ s, p, all }: { s: GameState; p: Player; all?: boolean }) {
   const end = useRef<HTMLDivElement | null>(null)
   const rows: { i: number; ev: LogEvent }[] = []

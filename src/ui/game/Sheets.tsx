@@ -152,8 +152,8 @@ function TapTray({ sides, onDone, size }: { sides: number[]; onDone: (faces: num
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [done, faces, t0])
-  // Значение — та грань, что на экране в миг касания.
-  const stop = () => { if (!done) setFaces([...faces, faceAt(spin[faces.length], now)]) }
+  // Значение — грань в самый миг касания (по часам, а не по последнему кадру): то, что видно под пальцем.
+  const stop = () => { if (!done) setFaces((f) => (f.length >= sides.length ? f : [...f, faceAt(spin[f.length], performance.now() - t0)])) }
   return (
     <>
       <Board>

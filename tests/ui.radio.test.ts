@@ -4,7 +4,7 @@ import { loadContent } from '../src/data/content.ts'
 import { IDEOLOGIES } from '../src/data/schema.ts'
 import { Engine } from '../src/engine/engine.ts'
 import type { Ideo, Player } from '../src/engine/types.ts'
-import { bulletin, bureauNews, DIAL, jammedNews, msToHour, nextTrack, onAir, RADIO_ITEM, specialMoments, STATIONS, stationByCode, tracksOf, tuned, tunerOf } from '../src/ui/game/radio.ts'
+import { bulletin, bureauNews, DIAL, entryPoint, jammedNews, msToHour, nextTrack, onAir, RADIO_ITEM, specialMoments, STATIONS, stationByCode, tracksOf, tuned, tunerOf } from '../src/ui/game/radio.ts'
 import { beats, CIPHERS, MORSE, slotAt, toMorse } from '../src/ui/game/morse.ts'
 import { wires } from '../src/ui/game/world.ts'
 
@@ -243,6 +243,34 @@ describe('Радио 07.12: особая редакция, служебная в
     const tale = lab(['Либеральная демократия'], 'tale')
     tale.e.state.world.countries[tale.p.country].multicultural = false
     expect(tunerOf(tale.e.state, tale.p).rows.find((r) => r.st.code === 'culture')?.on).toBe(true)
+  })
+
+  it('эфир вразнобой: случайный трек из давно не звучавших, без повтора подряд; вход с середины, гимн и особая — с начала (08.12)', () => {
+    const st = stationByCode('socdem')!
+    const files = Object.fromEntries(['01', '02', '03', '04', '05', '06'].map((f) => [`/src/assets/radio/socdem/${f}.mp3`, f]))
+    const list = tracksOf(st, files)
+    const now = new Date(2026, 11, 8, 12, 0)
+    let seed = 7
+    const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+    const history: string[] = []
+    let last: string | undefined
+    const firsts = new Set<string>()
+    for (let i = 0; i < 60; i++) {
+      const t = nextTrack(st, list, last, now, undefined, [], false, { rand, history })!
+      expect(t.id).not.toBe(last)
+      expect(history.slice(-3)).not.toContain(t.id) // полкруга из шести — не повторяется
+      history.push(t.id); last = t.id
+      if (i % 10 === 0) firsts.add(nextTrack(st, list, undefined, now, undefined, [], false, { rand, history: [] })!.id)
+    }
+    expect(new Set(history).size).toBe(6)
+    expect(firsts.size).toBeGreaterThan(1) // начинается не всегда с одного и того же
+    const t = list[2]
+    const at = entryPoint(st, t, 200, () => 0.5)
+    expect(at).toBeGreaterThan(200 * 0.08); expect(at).toBeLessThan(200 * 0.7)
+    const police = stationByCode('police')!
+    expect(entryPoint(police, { n: 1, id: '01', title: 'Гимн', url: '' }, 60, () => 0.5)).toBe(0)
+    const dam = stationByCode('statesoc')!
+    expect(entryPoint(dam, { n: 2, id: '02b', title: '', url: '' }, 150, () => 0.5)).toBe(0)
   })
 
   it('морзянка: русская азбука, тайминги по точкам; эфир — сводки и шифровки по очереди', () => {

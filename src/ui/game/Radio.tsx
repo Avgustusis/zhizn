@@ -5,9 +5,9 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { GameState, Player } from '../../engine/types.ts'
-import { Air } from './air.ts'
+import { Air, audio, staticBurst, VOLUME } from './air.ts'
 import { toMorse, type Slot } from './morse.ts'
-import { bulletin, bureauNews, dialAt, jammedNews, msToHour, nextTrack, notePlayed, specialMoments, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
+import { bulletin, bureauNews, dialAt, entryPoint, jammedNews, msToHour, nextTrack, notePlayed, specialMoments, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
 import { wires } from './world.ts'
 import './radio.css'
 
@@ -15,29 +15,51 @@ import './radio.css'
 
 interface Knob { code?: string; off?: boolean }
 const KEY = 'zhizn.radio.v1'
+/** Место «одной станции на всех»: при смене игрока радио не переключается (Август, 08.12). */
+const COMMON = -1
 
-function loadKnobs(seed: number): Record<number, Knob> {
+interface Knobs { seats: Record<number, Knob>; shared?: boolean }
+function loadKnobs(seed: number): Knobs {
   try {
-    const x = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { seed: number; seats: Record<number, Knob> } | null
-    return x?.seed === seed ? x.seats : {}
-  } catch { return {} }
+    const x = JSON.parse(localStorage.getItem(KEY) ?? 'null') as ({ seed: number } & Knobs) | null
+    return x?.seed === seed ? { seats: x.seats, shared: x.shared } : { seats: {} }
+  } catch { return { seats: {} } }
 }
 
-function useKnob(seed: number, seat: number): [Knob, (k: Knob) => void] {
+function useKnob(seed: number, seat: number): { knob: Knob; set: (k: Knob) => void; shared: boolean; share: (on: boolean) => void } {
   const [all, setAll] = useState(() => loadKnobs(seed))
-  const set = (k: Knob) => {
-    const next = { ...all, [seat]: k }
+  const save = (next: Knobs) => {
     setAll(next)
-    try { localStorage.setItem(KEY, JSON.stringify({ seed, seats: next })) } catch { /* без памяти — не беда */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ seed, ...next })) } catch { /* без памяти — не беда */ }
   }
-  return [all[seat] ?? {}, set]
+  const at = all.shared ? COMMON : seat
+  return {
+    knob: all.seats[at] ?? {},
+    set: (k) => save({ ...all, seats: { ...all.seats, [at]: k } }),
+    shared: !!all.shared,
+    // Одна на всех: начинаем с той станции, что играет у этого игрока.
+    share: (on) => save({ shared: on, seats: on ? { ...all.seats, [COMMON]: all.seats[seat] ?? {} } : all.seats }),
+  }
+}
+
+/** Чьё радио слушаем: новый игрок — через 3 секунды после того, как его дело легло на стол (Август, 08.12). */
+function useHeardSeat(seat: number): number {
+  const [heard, setHeard] = useState(seat)
+  useEffect(() => {
+    if (seat === heard) return
+    const t = window.setTimeout(() => setHeard(seat), 3000)
+    return () => window.clearTimeout(t)
+  }, [seat, heard])
+  return heard
 }
 
 // ── Музыка ─────────────────────────────────────────────────────────────
 
 /**
- * Динамик: один на телефон, живёт вне React (звук — внешняя система). Играет станцию по кругу, на «Всё спокойно» —
- * гимн в начале часа. Первый запуск — только из нажатия: так требуют браузеры телефонов.
+ * Динамик: один на телефон, живёт вне React (звук — внешняя система). Как настоящее радио (Август, 08.12): при настройке —
+ * 1–3 секунды шипения, станция «уже играет» — ловим случайный трек с середины, дальше треки вразнобой; на «Всё спокойно» —
+ * гимн в начале часа. Первый запуск — только из нажатия: так требуют браузеры телефонов (под шипением трек уже идёт без
+ * звука, чтобы телефон не счёл его запуском без касания).
  */
 const speaker = {
   el: undefined as HTMLAudioElement | undefined,
@@ -54,26 +76,36 @@ const speaker = {
   wait: undefined as ReturnType<typeof setTimeout> | undefined,
   onTrack: undefined as ((t: Track | undefined) => void) | undefined,
   onFail: undefined as (() => void) | undefined,
+  /** Шипение настройки: пока оно идёт, трек звучит без звука; потом — звук. */
+  hiss: undefined as ReturnType<typeof setTimeout> | undefined,
+  /** Что уже звучало на каждой станции — чтобы вразнобой не повторялся. */
+  heard: {} as Record<string, string[]>,
   tune(st: Station, list: Track[]): void {
     if (this.st?.code === st.code && this.list === list) return
     this.halt()
     this.st = st
     this.list = list
     this.hour = undefined
+    const sec = 1 + Math.random() * 2
+    staticBurst(sec)
     if (st.kind === 'бюро') {
-      this.air = new Air(() => this.news, (x) => this.onSlot?.(x))
-      this.air.start()
       this.onTrack?.(undefined)
+      this.wait = setTimeout(() => {
+        this.air = new Air(() => this.news, (x) => this.onSlot?.(x))
+        this.air.start()
+      }, sec * 1000)
       return
     }
-    this.play()
+    this.play(undefined, true)
+    this.hiss = setTimeout(() => { if (this.el) this.el.muted = false }, sec * 1000)
   },
-  play(last?: string): void {
+  play(last?: string, entry = false): void {
     const st = this.st
     clearTimeout(this.wait)
     if (!st) return
     const now = new Date()
-    const t = nextTrack(st, this.list, last, now, this.hour, undefined, this.special && !!st.special)
+    const heard = (this.heard[st.code] ??= [])
+    const t = nextTrack(st, this.list, last, now, this.hour, undefined, this.special && !!st.special, { rand: Math.random, history: heard })
     if (t && st.special && t.id === st.special) this.special = false
     if (!t && st.code === 'police' && this.list.length) {
       // Записан только гимн: между часами эфир молчит, в начале часа гимн звучит снова.
@@ -85,14 +117,20 @@ const speaker = {
     if (st.code === 'police' && t.n === 1) this.hour = now.getHours()
     const el = (this.el ??= new Audio())
     el.src = t.url
+    el.volume = VOLUME
+    el.muted = entry
+    if (entry) el.addEventListener('loadedmetadata', () => { el.currentTime = entryPoint(st, t, el.duration, Math.random) }, { once: true })
     el.onended = () => this.play(t.id)
     notePlayed(t)
+    heard.push(t.id)
+    if (heard.length > 40) heard.splice(0, heard.length - 40)
     el.play().catch(() => { this.stop(); this.onFail?.() })
     this.onTrack?.(t)
   },
   /** Тишина без забывания станции: запись на паузе, эфир Бюро выключен. */
   halt(): void {
     clearTimeout(this.wait)
+    clearTimeout(this.hiss)
     this.el?.pause()
     this.air?.stop()
     this.air = undefined
@@ -125,7 +163,8 @@ function useMusic(st: Station | undefined) {
     if (on) { setOn(false); speaker.stop(); return }
     if (!st) return
     setOn(true)
-    speaker.tune(st, list) // прямо в нажатии
+    audio() // звук просыпается прямо в нажатии
+    speaker.tune(st, list)
   }
   return { has: list.length > 0 || live, on, toggle, track, slot: live && on ? slot : undefined }
 }
@@ -169,8 +208,10 @@ function airText(r: DialRow, tale: boolean): string {
   return r.where.length ? r.where.join(', ') : tale ? 'в эфире' : ''
 }
 
-function Dial({ t, st, off, tale, track, hasMusic, onPick, onPower, onClose }: {
+function Dial({ t, st, off, tale, track, hasMusic, shared, onShare, onPick, onPower, onClose }: {
   t: Tuner; st?: Station; off: boolean; tale: boolean; track?: Track; hasMusic: boolean
+  /** Есть только в партии нескольких людей: у каждого своя станция или одна на всех. */
+  shared?: boolean; onShare: (on: boolean) => void
   onPick: (code: string) => void; onPower: () => void; onClose: () => void
 }) {
   return (
@@ -205,6 +246,14 @@ function Dial({ t, st, off, tale, track, hasMusic, onPick, onPower, onClose }: {
           </p>
         )}
         <p className="g-dial-rule">{t.rule}</p>
+        {shared !== undefined && (
+          <div className="g-dial-share" role="group" aria-label="радио при смене игрока">
+            <span>Когда ход переходит к другому:</span>
+            <button className={shared ? '' : 'cur'} aria-pressed={!shared} onClick={() => onShare(false)}>у каждого своя станция</button>
+            <button className={shared ? 'cur' : ''} aria-pressed={shared} onClick={() => onShare(true)}>одна станция на всех</button>
+            <small>Одна на всех не переключается, пока её ловят у нового игрока: служебную волну ловят все, «Семь земель» — в многокультурных странах; в одной стране — вся шкала общая. Не ловится — играет его родная станция.</small>
+          </div>
+        )}
         <button className="g-dial-power" onClick={onPower}>⏻ {off ? 'Включить радио' : 'Выключить радио'}</button>
       </div>
     </div>
@@ -213,9 +262,10 @@ function Dial({ t, st, off, tale, track, hasMusic, onPick, onPower, onClose }: {
 
 // ── Полоса радио на столе ──────────────────────────────────────────────
 
-export function Radio({ s, p }: { s: GameState; p: Player }) {
+export function Radio({ s, p: shown, humans = 1 }: { s: GameState; p: Player; humans?: number }) {
+  const p = s.players[useHeardSeat(shown.seat)] ?? shown
   const t = tunerOf(s, p)
-  const [knob, setKnob] = useKnob(s.config.seed, p.seat)
+  const { knob, set: setKnob, shared, share } = useKnob(s.config.seed, p.seat)
   const st = tuned(t, knob.code)
   const off = !!knob.off || !st
   const music = useMusic(off ? undefined : st)
@@ -239,6 +289,7 @@ export function Radio({ s, p }: { s: GameState; p: Player }) {
       {dial && (
         <Dial
           t={t} st={st} off={off} tale={s.config.start === 'tale'} track={music.track} hasMusic={music.has}
+          shared={humans > 1 ? shared : undefined} onShare={share}
           onPick={(code) => setKnob({ code, off: false })}
           onPower={() => setKnob({ ...knob, off: !off })}
           onClose={() => setDial(false)}

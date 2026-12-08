@@ -6,7 +6,7 @@ import { aiAnswer } from '../src/engine/ai/index.ts'
 import type { LogEvent, Request } from '../src/engine/types.ts'
 import { itemLook, placeArt, placeTitle, raceArt, RACE_ART, stampLines, youthArt } from '../src/ui/game/art.ts'
 import { ageOf, yearOf } from '../src/ui/game/content.ts'
-import { askNow, firstBeat, notices, parsePart, view, type Act } from '../src/ui/game/beats.ts'
+import { askNow, firstBeat, notices, onTable, parsePart, view, type Act } from '../src/ui/game/beats.ts'
 
 const content = loadContent()
 const exists = (path: string) => existsSync(`public/art/${path}.webp`)
@@ -96,6 +96,12 @@ describe('Экран партии (5б): что показать сейчас', 
     expect(firstBeat(after)).toBe('card')
     // Чужой бросок хода не показывается.
     expect(view({ ...base, seen: 6 }).move).toBeUndefined()
+  })
+
+  it('на столе дело того, чей лист ещё лежит: пока его не убрали, движок может спрашивать следующего (08.12)', () => {
+    expect(onTable(view({ ...base, seen: 0 }))).toBe(0)
+    expect(onTable({})).toBeUndefined()
+    expect(onTable({ card: { at: 3, end: 5, ev: { t: 'карта', p: 2, id: 'x', title: 'x', deck: 'x' } as never } })).toBe(2)
   })
 
   it('выбор внутри действия рынка (метка — id действия, а не карты) — бланком, а не пустым листом карты', () => {

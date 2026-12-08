@@ -19,7 +19,7 @@ import { aiAnswer } from '../../engine/ai/index.ts'
 import { Engine, modeName } from '../../engine/engine.ts'
 import type { GameConfig, GameState, Request, SaveFile } from '../../engine/types.ts'
 import { capital, glyphText } from '../text.ts'
-import { askNow, deckOfId, firstBeat, view, type Act, type CardEv } from './beats.ts'
+import { askNow, deckOfId, firstBeat, onTable, view, type Act, type CardEv } from './beats.ts'
 import { cardById, content, yearOf } from './content.ts'
 import { Clock, Dossier, Metrika, MoveStrip } from './Desk.tsx'
 import { Radio } from './Radio.tsx'
@@ -205,7 +205,10 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   }
   const humans = s.players.filter((p) => human(e, p.seat))
   const reqPlayer = req && human(e, req.player) ? s.players[req.player] : undefined
-  const me = reqPlayer ?? (human(e, s.current) ? s.players[s.current] : undefined) ?? humans[0] ?? s.players[0]
+  const v = view({ log: s.log, seen, human: (seat) => human(e, seat), acks, acts, items: content.items })
+  // Пока на столе лист игрока — его дело, а не того, кого движок уже спрашивает дальше.
+  const table = onTable(v)
+  const me = (table !== undefined && human(e, table) ? s.players[table] : undefined) ?? reqPlayer ?? (human(e, s.current) ? s.players[s.current] : undefined) ?? humans[0] ?? s.players[0]
   if (!metrika && humans.length) {
     const firstTurn = s.log.findIndex((ev) => ev.t === 'ход')
     const who = humans[Math.min(accepted, humans.length - 1)]
@@ -216,7 +219,6 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     return <div className="g-root"><div className="g-screen g-dark"><Metrika key={who.seat} e={e} p={who} onAccept={accept} /></div></div>
   }
 
-  const v = view({ log: s.log, seen, human: (seat) => human(e, seat), acks, acts, items: content.items })
   // Вопрос с меткой карты, которой нет в колодах (выбор внутри действия рынка — «Семья», «Путешествие»; свойство предмета), — бланком.
   const mode = askNow(v, req, (id) => !!cardById(id))
   const ack = (i: number) => setAcks((a) => new Set(a).add(i))
@@ -240,7 +242,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
           {me && <Dossier key={me.seat} e={e} p={me} own={own} />}
           <footer className="mk-bottom">
             {me && !moveFirst && <MoveStrip s={s} p={me} />}
-            {me && <Radio s={s} p={me} />}
+            {me && <Radio s={s} p={me} humans={humans.length} />}
             <div className="mk-actions">
               {mode === 'bar' && req ? (
                 <>

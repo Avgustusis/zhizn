@@ -36,6 +36,11 @@
 .g-dial-about { margin: 10px 2px 4px; font: italic 13px/1.4 var(--serif); }
 .g-dial-muted { color: #9d927e; }
 .g-dial-rule { margin: 8px 2px; padding-top: 8px; border-top: 1px dashed #4d443a; font: 12px/1.35 var(--sans); color: #c9b88f; }
+.g-dial-share { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 2px 8px; font: 12px/1.35 var(--sans); color: #c9b88f; }
+.g-dial-share > span { width: 100%; }
+.g-dial-share button { flex: 1 1 40%; padding: 6px 8px; border-radius: 6px; border: 1px solid #4a423a; background: #1d1916; color: #b9ad94; font: 600 12px var(--sans); cursor: pointer; }
+.g-dial-share button.cur { border-color: #c9b88f; color: #f3e7cf; background: #2c251f; }
+.g-dial-share small { width: 100%; color: #9c8f78; font-size: 11px; }
 .g-dial-power { width: 100%; margin-top: 4px; padding: 8px; border-radius: 6px; border: 1px solid #4a423a; background: #1d1916; color: #e6dcc6; font: 600 13px var(--sans); cursor: pointer; }
 
 @media (max-width: 360px) {

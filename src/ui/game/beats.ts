@@ -105,6 +105,20 @@ export function firstBeat(v: View): 'move' | 'roll' | 'notice' | 'card' | null {
 }
 
 /**
+ * Чей лист сейчас на столе (бросок, окно, карта): пока он не убран в архив, на столе дело этого игрока, даже если
+ * движок уже спрашивает следующего (Август, 08.12: «дело следующего игрока появляется раньше, чем карта первого ложится»).
+ */
+export function onTable(v: View): number | undefined {
+  switch (firstBeat(v)) {
+    case 'move': return v.move!.ev.p
+    case 'roll': return v.roll!.ev.p
+    case 'notice': return v.notice!.who
+    case 'card': return v.card!.ev.p
+    default: return undefined
+  }
+}
+
+/**
  * Вопрос, который сейчас можно показать: его нет, пока на столе непрочитанное (окно, бросок). Вопрос «бросок» (кости
  * касанием, 06.12) — поле броска поверх стола или карты, к которой он относится.
  */

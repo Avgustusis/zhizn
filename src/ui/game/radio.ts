@@ -95,21 +95,21 @@ export const STATIONS: Station[] = [
     ideology: 'Технократия', name: 'Импульс', freq: '107,3', code: 'techno',
     slogan: 'Будущее — по расписанию',
     genre: 'синтезатор, электро, техно, дабстеп, фонк',
-    about: 'Аналоговые синтезаторы и драм-машины, электро и техно, тяжёлый дабстеп, фонк ночных гонок — радио киберпанка, каким его слышали в восьмидесятые.',
+    about: 'Аналоговые синтезаторы и драм-машины, электро и техно, тяжёлый дабстеп, фонк ночных гонок — радио будущего: каким его слышали в восьмидесятые и каким его видят сейчас.',
     tracks: ['Протокол рассвета', 'Ночная трасса', 'Нейросеть города', 'Индекс эффективности', 'Ускоритель частиц', 'Дрифт под эстакадой', 'Холодный сервер', 'Неоновый дождь', 'Оптимизация', 'Сигнал с орбиты'],
   },
   {
     ideology: 'Полицейское государство', name: 'Всё спокойно', freq: '100,0', code: 'police',
     slogan: 'Отдыхайте. Мы на посту',
     genre: 'гимн каждый час, между ним — спокойная музыка',
-    about: 'Каждый час — гимн. Между гимнами — самая «нормальная» музыка в эфире: мягкий джаз, фортепиано и струнные, чтобы слушатель расслабился, почувствовал себя в безопасности и перестал следить за словами.',
+    about: 'Каждый час — гимн. Между гимнами — самая разная музыка в эфире: мягкий джаз, фортепиано и струнные. Слушайте и расслабляйтесь: вы в безопасности. Будьте спокойны — мы следим за порядком.',
     tracks: ['Гимн', 'Тихий вечер дома', 'Всё хорошо', 'Мягкий свет', 'Лёгкий бриз', 'Дождь по стеклу', 'Доверие', 'Безопасная улица', 'Колыбельная для взрослых', 'Спокойной ночи, граждане'],
   },
   {
     ideology: 'Вольница', name: 'Без хозяина', freq: '94,8', code: 'volnica',
     slogan: 'Здесь никто не командует',
     genre: 'гармонь, гитара у костра, песни вольных отрядов',
-    about: 'Гармонь и баян, гитара бродяг у костра в брошенной зоне, гитары и трубы вольных отрядов, степные напевы конных вольниц, свист и револьверные мотивы Дикого края.',
+    about: 'Гармонь и баян, гитара бродяг у костра в брошенной зоне, трубы вольных отрядов, степные напевы конных вольниц, свист и револьверные мотивы Дикого края.',
     tracks: ['Тачанка в степи', 'Костёр на заставе', 'Гармонь на привале', 'Ничейная земля', 'Песня вольного отряда', 'Пыль и револьвер', 'Ночь у разбитого моста', 'Степной ветер', 'Баррикада на рассвете', 'Дорога без конца'],
   },
 ]
@@ -119,8 +119,8 @@ STATIONS.push(
   {
     kind: 'бюро', name: 'Служебная волна', freq: '108,0', code: 'bureau',
     slogan: 'Точно. Ровно. Без имён',
-    genre: 'морзянка, метроном, импульсы',
-    about: 'Статические помехи, непонятный шум, сигналы из-за Ледника. Морзянкой — та же сводка, что бежит строкой, только без «бу-бу», и шифровки, которых никто не объяснит; между ними метроном, часы, импульсы осциллографа, шаги по коридору, короткая ровная очередь. Ловится везде и всегда: диктатуры её не глушат.',
+    genre: 'код, метроном, импульсы',
+    about: 'Статические помехи, непонятный шум — словно сигнал идёт из-за Ледника. Сводка мира, переданная кодом. А иногда — случайные звуки, словно из штаб-квартиры Бюро.',
     tracks: [],
   },
   {
@@ -282,7 +282,7 @@ const same = (t: Track, last: number | string | undefined) => (typeof last === '
  * в начале каждого часа по часам телефона; между гимнами он не звучит. Если записан только гимн — после него эфир молчит
  * до следующего часа (undefined; сколько ждать — msToHour).
  */
-export function nextTrack(st: Station, list: Track[], last: number | string | undefined, now: Date, lastHour?: number, played: (string | undefined)[] = PLAYED, special = false): Track | undefined {
+export function nextTrack(st: Station, list: Track[], last: number | string | undefined, now: Date, lastHour?: number, played: (string | undefined)[] = PLAYED, special = false, shuffle?: Shuffle): Track | undefined {
   if (!list.length) return undefined
   // Особая редакция: по поводу — следующим треком; иначе её в ротации нет (Август, 07.12).
   const extra = st.special ? list.find((t) => t.id === st.special) : undefined
@@ -296,10 +296,33 @@ export function nextTrack(st: Station, list: Track[], last: number | string | un
     if (anthem && (last === undefined || lastHour !== now.getHours())) return anthem
     if (!pool.length) return undefined
   }
+  const recent = played.slice(-familyGap(list))
+  if (shuffle) {
+    // Вразнобой (Август, 08.12: «раздражает, когда музыка в одной и той же последовательности»): случайный из тех,
+    // что не звучали на этой станции последние полкруга, без повтора подряд и с семейной паузой.
+    const fresh = shuffle.history.slice(-Math.floor(pool.length / 2))
+    const tiers = [pool.filter((t) => !same(t, last) && !fresh.includes(t.id)), pool.filter((t) => !same(t, last)), pool]
+    const cands = tiers.find((x) => x.length)!
+    const calm = cands.filter((t) => !t.family || !recent.includes(t.family))
+    const from = calm.length ? calm : cands
+    return from[Math.floor(shuffle.rand() * from.length)]
+  }
   const i = pool.findIndex((t) => same(t, last))
   const order = pool.map((_, k) => pool[(i + 1 + k) % pool.length])
-  const recent = played.slice(-familyGap(list))
   return order.find((t) => !t.family || !recent.includes(t.family)) ?? order[0]
+}
+
+/** Порядок «вразнобой»: генератор случая и что уже звучало на станции (имена файлов, по порядку). */
+export interface Shuffle { rand: () => number; history: string[] }
+
+/**
+ * С какого места поймать трек при настройке (Август, 08.12): станция «уже играет» — попадаем в середину, от 8 до 70 %
+ * длины. Гимн «Всё спокойно» и особая редакция — с начала.
+ */
+export function entryPoint(st: Station, t: Track, duration: number, rand: () => number): number {
+  if (!Number.isFinite(duration) || duration <= 0) return 0
+  if ((st.code === 'police' && t.n === 1) || t.id === st.special) return 0
+  return duration * (0.08 + rand() * 0.62)
 }
 
 /** Сколько миллисекунд до начала следующего часа — когда «Всё спокойно» снова играет гимн. */
