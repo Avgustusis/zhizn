@@ -331,6 +331,10 @@
     linear-gradient(172deg, #ddbd84, #cfa968 58%, #c39b5a);
   box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(90,60,20,.35), inset 9px 0 0 -7px rgba(90,60,20,.28);
 }
+/* Украшения папки и планшета (язычок, пуговицы, строчка, ремешок) нажатий не ловят: 08.12 строчка планшета лежала
+   поверх листа и перехватывала «Дальше» после проверки на фронте — игра вставала («Отстал», «Танки в бреши»). */
+.g-overlay-roll .g-roll::before, .g-overlay-roll .g-roll::after { pointer-events: none; }
+.g-overlay-roll .g-roll-body { position: relative; z-index: 1; }
 /* Язычок папки — без надписей: папка одна на все броски. */
 .g-overlay-roll .g-roll::before {
   content: ''; position: absolute; left: 14px; top: -14px; width: 40%; height: 15px; border-radius: 6px 11px 0 0;
@@ -423,3 +427,20 @@
 }
 .g-overlay-roll .g-front-sheet .mk-roll-what, .g-overlay-roll .g-front-sheet .g-roll-form, .g-overlay-roll .g-front-sheet .g-small, .g-overlay-roll .g-front-sheet .g-tray-stamp small { color: #5b5c3c; }
 .g-overlay-roll .g-front-sheet .mk-mods td { border-color: rgba(70,70,40,.35); }
+
+/* ── 08.12: режим «Фронт» на бланке — один позывной и четыре героя ─────── */
+.g-presets { display: grid; gap: 8px; }
+.g-preset { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: start; padding: 8px; text-align: left; border: 2px solid #c9bfa8; border-radius: 6px; background: #FBF8F1; color: var(--ink); font: inherit; cursor: pointer; }
+.g-preset img { width: 64px; height: 64px; object-fit: cover; border-radius: 3px; filter: grayscale(.2); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.g-preset.on { border-color: #6b2a22; background: #fffdf5; box-shadow: 0 0 0 2px rgba(107,42,34,.15); }
+.g-preset-text { display: flex; flex-direction: column; gap: 2px; }
+.g-preset-text b { font: 700 16px var(--serif); }
+.g-preset-meta { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.g-preset-legend { font: italic 13px/1.35 var(--serif); }
+.g-preset-kit { font-size: 11.5px; color: #4b4a3a; }
+
+/* ── 08.12: козыри к карте — до броска (к проверке) и после (смягчить потерю) ─────── */
+.g-card-trumps { margin: 8px 0 4px; padding: 6px 10px; border: 1.5px dashed #b8862f; border-radius: 4px; background: #fbf3df; font-size: 13px; }
+.g-card-trumps b { display: block; font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #8a6a1f; }
+.g-card-trumps p { margin: 2px 0 0; }
+.g-card-trumps small { color: var(--muted); }

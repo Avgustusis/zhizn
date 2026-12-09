@@ -27,8 +27,9 @@ import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollAsk
 import { MarketForm } from './City.tsx'
 import { isMarket, isMeetPick } from './city.ts'
 import { Setup, type SavedInfo } from './Setup.tsx'
-import { FrontOrders } from './Front.tsx'
+import { FrontOrders, WarResult } from './Front.tsx'
 import { isFrontOrder, TrayContext, trayOf } from './tray.ts'
+import { cardTrumps } from '../../engine/tricks.ts'
 
 const KEY = 'zhizn.game.v1'
 
@@ -128,7 +129,20 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   }
   const reset = () => { setSeen(0); setAcks(new Set()); setActs([]); setAccepted(0) }
   // Кости касанием (Август, 06.12): человек бросает ход и проверки сам.
-  const start = (config: GameConfig) => { reset(); setMetrika(false); act(() => autoAI(new Engine(content, { ...config, tapDice: true }))) }
+  const start = (config: GameConfig) => {
+    reset(); setMetrika(false)
+    act(() => {
+      const x = autoAI(new Engine(content, { ...config, tapDice: true }))
+      if (x && config.scenario === 'война') {
+        // Режим «Фронт»: первый ход героя (вход в отрезок и смысл, клетка с картой, рынок) играется сам и лежит в журнале;
+        // игрок начинает с повестки (Август, 08.12). Ход — только кубиком: никаких отъездов до войны.
+        for (let i = 0; i < 5000 && x.pending && !(x.pending.type === 'фронт' && /^Повестка/.test(x.pending.text)); i++) x.answer(x.pending.type === 'ход' ? 'бросок' : aiId(x))
+        const n = x.state.log.length
+        queueMicrotask(() => { setMetrika(true); setSeen(n) })
+      }
+      return x
+    })
+  }
   /** Продолжить дело: движок по ответам, стол — как был (что прочитано, что заверено). */
   const resume = () => {
     if (!saved) return
@@ -216,20 +230,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     const who = humans[Math.min(accepted, humans.length - 1)]
     const accept = () => {
       if (accepted + 1 < humans.length) { setAccepted(accepted + 1); return }
-      setMetrika(true)
-      if (s.config.scenario !== 'война') { setSeen(firstTurn < 0 ? s.log.length : firstTurn); return }
-      // Режим «Война»: детство и юность людей проживает ИИ — до первого вопроса человеку в Молодости (повестка).
-      act((x) => {
-        if (!x) return x
-        for (let i = 0; i < 60000 && x.pending; i++) {
-          const r = x.pending
-          if (human(x, r.player) && x.state.players[r.player].seg >= 2) break
-          x.answer(aiAnswer(x.g, r, x.state.config.seats[r.player]?.ai ?? 'normal'))
-        }
-        const n = x.state.log.length
-        queueMicrotask(() => setSeen(n))
-        return x
-      })
+      setMetrika(true); setSeen(firstTurn < 0 ? s.log.length : firstTurn)
     }
     return <div className="g-root"><div className="g-screen g-dark"><Metrika key={who.seat} e={e} p={who} onAccept={accept} /></div></div>
   }
@@ -246,6 +247,8 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   const own = !!me && human(e, me.seat)
   // Вопрос по общей карте («Мир», «Смута»), которую вытянул не этот игрок: лист этой карты, хотя в журнале её нет у него.
   const pendingCard = mode === 'card' && req?.card && !v.card ? cardById(req.card) : undefined
+  // Козыри к карте человека: до броска — к проверке, после — смягчить потерю (Август, 08.12).
+  const trumpsFor = (c: { ev: CardEv }) => { const card = human(e, c.ev.p) ? cardById(c.ev.id) : undefined; return card ? cardTrumps(e.g, s.players[c.ev.p], card) : undefined }
   const cardView = showCard && v.card ? v.card : pendingCard && req?.card
     ? { at: s.log.length, end: s.log.length, ev: { t: 'карта', p: req.player, id: req.card, title: pendingCard.title, deck: deckOfId(req.card) } as CardEv }
     : undefined
@@ -275,7 +278,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
           </footer>
           {/* Пока кости не брошены, лист под полем броска не уходит в архив: «что вышло» ещё впереди. */}
           {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at < v.notice.end ? v.roll.at : undefined} />}
-          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} />}
+          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} trumps={trumpsFor(cardView)} />}
           {/* На фронте кости лежат в портсигаре, банке или тарелке из гильзы, лист броска — полевой планшет (tray.ts). */}
           <TrayContext.Provider value={trayOf(s, me)}>
             {moveFirst && v.move && <MovePanel key={v.move.at} ev={v.move.ev} cell={v.move.cell} onNext={() => ack(v.move!.at)} />}
@@ -283,7 +286,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
             {mode === 'roll' && req && <RollAsk key={req.n} req={req} onAnswer={answer} />}
           </TrayContext.Provider>
           {mode === 'form' && req && (isMarket(req) || isMeetPick(req) ? <MarketForm s={s} g={e.g} req={req} onAnswer={answer} /> : isFrontOrder(req) ? <FrontOrders s={s} req={req} onAnswer={answer} /> : <AskForm s={s} req={req} onAnswer={answer} />)}
-          {e.over && !looking && !v.card && !v.notice && !v.roll && !v.move && <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />}
+          {e.over && !looking && !v.card && !v.notice && !v.roll && !v.move && (s.config.scenario === 'война' ? <WarResult s={s} onNew={quit} onLook={() => setLooking(true)} /> : <GameOver s={s} onNew={quit} onLook={() => setLooking(true)} />)}
           {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
           {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
         </div>

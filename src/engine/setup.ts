@@ -1,13 +1,14 @@
 /** Подготовка партии: мир (культуры, страны, отношения), стопки карт и рождение игроков. */
-import { CLASSES, CULTURE_AXES, CULTURES, IDEOLOGIES, RACES, STATS } from '../data/schema.ts'
+import { CLASSES, CULTURE_AXES, CULTURES, IDEOLOGIES, RACES, SEGMENTS, STATS } from '../data/schema.ts'
 import { ask, die, emit, pick, rnd, roll3, say, seedRng, shuffle, type Flow, type G } from './core.ts'
-import { cultureAxisOf, newCtx } from './cond.ts'
+import { charAxisOf, cultureAxisOf, newCtx } from './cond.ts'
+import { FRONT_IDEOLOGIES, presetOf, type Preset } from './presets.ts'
 import { gainItem } from './change.ts'
 import { run } from './exec.ts'
 import { markEntry, meaningAtBirth, meaningPiles, settle } from './meaning.ts'
 import { cityPiles } from './market.ts'
 import { taleHero, taleWorld } from './tale.ts'
-import type { Cls, Country, Culture, GameConfig, GameState, Player, Race, Relation, Stat } from './types.ts'
+import type { Cls, Country, Culture, GameConfig, GameState, Ideo, Player, Race, Relation, Stat } from './types.ts'
 
 export function newState(config: GameConfig): GameState {
   return {
@@ -59,10 +60,10 @@ export function startStability(g: G, c: Pick<Country, 'pos' | 'ideology' | 'alie
   return Math.min(t.stabilityCap[c.ideology] ?? t.stability.max, Math.max(t.stability.min, stability))
 }
 
-function makeCountry(g: G, id: number, pos: Country['pos']): Country {
+function makeCountry(g: G, id: number, pos: Country['pos'], fixed?: Ideo): Country {
   const t = g.c.tables.world
   const pop = randomPopulation(g, { pos })
-  const ideology = pick(g, IDEOLOGIES)
+  const ideology = fixed ?? pick(g, IDEOLOGIES)
   const { dominant, alienated } = classesFor(g, ideology)
   const country: Country = {
     id, name: t.countries[id].name, pos, ...pop,
@@ -98,11 +99,12 @@ export function classesFor(g: G, ideology: Country['ideology']): { dominant: Cls
   return { dominant, alienated }
 }
 
-export function setupWorld(g: G): void {
+/** Мир: культуры, страны (строи — по кубикам или заданные: режим «Фронт»), отношения. */
+export function setupWorld(g: G, ideologies?: Ideo[]): void {
   const t = g.c.tables.world
   for (const c of CULTURES) g.s.world.cultures[c] = cultureProfile(g)
   const positions = shuffle(g, [...t.positions])
-  g.s.world.countries = positions.map((pos, id) => makeCountry(g, id, pos))
+  g.s.world.countries = positions.map((pos, id) => makeCountry(g, id, pos, ideologies?.[id]))
   for (let a = 0; a < positions.length; a++) for (let b = a + 1; b < positions.length; b++) {
     const r = die(g, 6)
     const rel: Relation = r <= t.relations['вражда'] ? 'вражда' : r <= t.relations['нейтралитет'] ? 'нейтралитет' : 'союз'
@@ -178,7 +180,7 @@ export function* birth(g: G, seat: number, gen = 1): Flow<Player> {
  * Родиться с этими данными: игрок, предметы семьи, смысл. meaning — смысл выбран при сборке («Сказка»);
  * нет — Династия или бросок поиска, как обычно.
  */
-export function* born(g: G, seat: number, gen: number, d: BirthData, meaning?: (p: Player) => Flow | void): Flow<Player> {
+export function* born(g: G, seat: number, gen: number, d: BirthData, meaning?: (p: Player) => Flow | void, family = true): Flow<Player> {
   const t = g.c.tables.birth
   const { sex, country, race, culture, fin, pos, coh, cls, phys, stats, predisp, character } = d
   const p: Player = {
@@ -194,10 +196,10 @@ export function* born(g: G, seat: number, gen: number, d: BirthData, meaning?: (
   }
   g.s.players[seat] = p
   if (cls === 'Армия') p.flags['Армия, война'] = true
-  say(g, p, `${p.name}: ${sex === 'м' ? 'мальчик' : 'девочка'}, ${race}, ${culture}; ${country.name}; семья — ${cls}; финансы ${fin}, положение ${pos}, сплочённость ${coh}`)
-  // Что даёт семья: каждая строка таблицы — свой бросок.
-  for (const line of t.items) yield* run(g, p, line, newCtx('правило'))
-  if (fin >= t.trumpChoiceFrom) {
+  say(g, p, `${p.name}: ${family ? (sex === 'м' ? 'мальчик' : 'девочка') : sex === 'м' ? 'мужчина' : 'женщина'}, ${race}, ${culture}; ${country.name}; семья — ${cls}; финансы ${fin}, положение ${pos}, сплочённость ${coh}`)
+  // Что даёт семья: каждая строка таблицы — свой бросок (у героя режима «Фронт» предметы заданы пресетом).
+  if (family) for (const line of t.items) yield* run(g, p, line, newCtx('правило'))
+  if (family && fin >= t.trumpChoiceFrom) {
     const trumps = g.c.items.filter((i) => i.kind === 'козырь' && i.deck === 'каталог' && i.name !== 'Семейные сбережения')
     const name = yield* ask(g, p, 'предмет', 'Семья с состоянием: ещё один обычный козырь на выбор.', trumps.map((i) => ({ id: i.name, label: i.name, note: Object.values(i.src).join(' · ') })))
     yield* gainItem(g, p, name)
@@ -209,8 +211,40 @@ export function* born(g: G, seat: number, gen: number, d: BirthData, meaning?: (
   return p
 }
 
+/**
+ * Герой режима «Фронт» (presets.ts): данные пресета, страна — случайная. Живёт с последней клетки прошлого отрезка:
+ * первый ход входит в свой отрезок — бросок на смысл, клетка с картой, рынок; повестка — со второго хода.
+ */
+function* presetHero(g: G, seat: number, id: Preset | undefined): Flow<Player> {
+  const d = presetOf(id)
+  const country = g.s.world.countries[rnd(g, g.s.world.countries.length)]
+  const culture = pick(g, country.mainCultures)
+  const character = Array<number>(7).fill(0)
+  for (const [pole, n] of d.character) { const [axis, sign] = charAxisOf(pole); character[axis] = sign * n }
+  const data: BirthData = { sex: d.sex, country, race: d.race, culture, fin: d.fin, pos: d.pos, coh: d.coh, cls: d.cls, phys: d.phys, stats: { ...d.stats }, predisp: d.predisp, character }
+  const p = yield* born(g, seat, 1, data, () => undefined, false)
+  p.psy = d.psy
+  p.vozm = d.vozm
+  p.stazh = d.stazh
+  p.stazhHire = d.stazh
+  for (const f of d.flags) p.flags[f] = true
+  for (const name of d.items) yield* gainItem(g, p, name)
+  p.seg = SEGMENTS.indexOf(d.seg) - 1
+  p.cell = g.c.board.segments[p.seg].cells.length - 1
+  say(g, p, `режим «Фронт»: ${d.title.toLowerCase()} — ${d.legend}`)
+  settle(g, p)
+  return p
+}
+
 export function* setup(g: G): Flow {
-  if (g.s.config.start === 'tale') {
+  if (g.s.config.scenario === 'война') {
+    // Режим «Фронт»: военная диктатура, госсоциализм, национализм, теократия и пятый строй случайно; страны — вперемешку.
+    const rest = IDEOLOGIES.filter((x) => !(FRONT_IDEOLOGIES as readonly string[]).includes(x))
+    setupWorld(g, shuffle(g, [...FRONT_IDEOLOGIES, pick(g, rest)]))
+    setupPiles(g)
+    yield* presetHero(g, 0, g.s.config.preset)
+    for (let seat = 1; seat < g.s.config.seats.length; seat++) yield* birth(g, seat)
+  } else if (g.s.config.start === 'tale') {
     // «Сказка» («Легенда», «Сага»): мир и героев собирают игроки (концепция, «Сказка»).
     yield* taleWorld(g)
     setupPiles(g)

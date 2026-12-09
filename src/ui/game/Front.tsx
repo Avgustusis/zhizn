@@ -12,6 +12,7 @@ import { useChoice } from './choice.ts'
 import { content } from './content.ts'
 import { StampButton } from './Sheets.tsx'
 import { frontCell } from './tray.ts'
+import { warSummary } from './frontData.ts'
 import './front.css'
 
 const TRACK = content.tables.war.track
@@ -294,3 +295,53 @@ export function FrontOrders({ s, req, onAnswer }: { s: GameState; req: Request; 
   )
 }
 
+
+// ── Итог войны (режим «Фронт») ──────────────────────────────────────────
+
+/** Как ушёл с фронта — словами, в роде героя (пол героя задан игрой). */
+function fateText(fate: string, f: boolean): string {
+  const a = (m: string, w: string) => (f ? w : m)
+  const t: Record<string, string> = {
+    'домой (победа)': `${a('вернулся', 'вернулась')} домой с победой`, 'домой (разгром)': `${a('вернулся', 'вернулась')} домой после разгрома`,
+    'домой (мир)': `${a('вернулся', 'вернулась')} домой: заключён мир`, 'комиссия (физ.)': `${a('комиссован', 'комиссована')} по ранению`,
+    'комиссия (псих.)': `${a('комиссован', 'комиссована')}: нервы`, 'демобилизация': `${a('демобилизован', 'демобилизована')} по возрасту`,
+    'генштаб': `${a('отозван', 'отозвана')} с фронта «Другом в Генштабе»`, 'товарный вагон': `${a('ушёл', 'ушла')} с фронта «Товарным вагоном»`,
+    'плен': `${a('попал', 'попала')} в плен`, 'трибунал': `${a('ушёл', 'ушла')} под трибунал`, 'психбольница': `${a('попал', 'попала')} в психбольницу`,
+    'обмен пленными': `${a('вернулся', 'вернулась')} по обмену пленными`, 'погиб на войне': `${a('погиб', 'погибла')} на войне`,
+  }
+  return t[fate] ?? fate
+}
+
+/** Плашка «Итог войны»: исход, судьба героя, что было на фронте; дальше — посмотреть дело или в архив. */
+export function WarResult({ s, onNew, onLook }: { s: GameState; onNew: () => void; onLook: () => void }) {
+  const w = warSummary(s)
+  const p = s.players[0]
+  const stamp = w.result === 'победа' ? 'Победа' : w.result === 'поражение' ? 'Поражение' : 'Мир'
+  return (
+    <div className="g-overlay g-overlay-form">
+      <article className="g-form g-war-result">
+        <p className="mk-form">Действующая армия · итог войны</p>
+        <h2><span style={{ color: countryColor(w.own) }}>{w.own}</span> <small>против</small> <span style={{ color: countryColor(w.foe) }}>{w.foe}</span></h2>
+        <span className={`g-war-stamp r-${w.result}`}>{stamp}</span>
+        {w.end && <p className="g-war-end">{capital(w.end)}</p>}
+        {w.outcome.length > 0 && <ul className="g-war-outcome">{w.outcome.slice(0, 4).map((t, i) => <li key={i}>{capital(t)}</li>)}</ul>}
+        <p className="g-war-fate">«{p.name.replace(/^№ \d+ /, '').replace(/[«»]/g, '')}» — {fateText(w.fate, p.sex === 'ж')}.</p>
+        <table className="g-war-table">
+          <tbody>
+            <tr><td>Ходов на фронте</td><td>{w.turns}</td></tr>
+            <tr><td>Дальше всего дошли</td><td>{signed(w.best)} «{cellTitle(w.best)}»</td></tr>
+            <tr><td>Глубже всего отходили</td><td>{signed(w.worst)} «{cellTitle(w.worst)}»</td></tr>
+            <tr><td>Приказы: в атаку / держать / беречь себя</td><td>{w.attacks} / {w.holds} / {w.saves}</td></tr>
+            <tr><td>Награды</td><td>{w.awards}</td></tr>
+            {w.blood && <tr><td>Отметка</td><td className="g-red">«Кровь на руках»</td></tr>}
+            <tr><td>Здоровье</td><td>{w.alive ? `физ. ${w.phys > 0 ? '+' : ''}${w.phys}, псих. ${w.psy > 0 ? '+' : ''}${w.psy}` : '—'}</td></tr>
+          </tbody>
+        </table>
+        <div className="g-war-actions">
+          <button className="mk-main" onClick={onNew}>В архив</button>
+          <button className="g-chip" onClick={onLook}>Посмотреть дело</button>
+        </div>
+      </article>
+    </div>
+  )
+}

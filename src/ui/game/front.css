@@ -69,3 +69,20 @@
 
 /* Режим «Война» на бланке начала. */
 .g-modes .g-mode-war b { color: #6b2a22; }
+
+/* Итог войны: исход печатью, судьба героя, таблица фронта. */
+.g-form.g-war-result { position: relative; background-color: #E6E2CF; }
+.g-war-result h2 { margin: 2px 0 8px; font: 700 21px/1.2 var(--serif); padding-right: 120px; }
+.g-war-result h2 small { font: 400 13px var(--sans); color: var(--muted); }
+.g-war-stamp { position: absolute; right: 16px; top: 34px; transform: rotate(-9deg); padding: 6px 12px; border: 4px double; border-radius: 4px; font: 700 20px var(--mono); letter-spacing: .1em; text-transform: uppercase; mix-blend-mode: multiply; animation: mk-stamp .3s ease-out; }
+.g-war-stamp.r-победа { color: #2f5a3a; border-color: #2f5a3a; }
+.g-war-stamp.r-поражение { color: var(--red); border-color: var(--red); }
+.g-war-stamp.r-мир { color: #4b3f7d; border-color: #4b3f7d; }
+.g-war-end { margin: 0 0 4px; font: 600 14px var(--serif); }
+.g-war-outcome { margin: 0 0 8px; padding-left: 18px; font-size: 13px; color: #3e3d33; }
+.g-war-fate { margin: 8px 0; font: italic 16px var(--serif); }
+.g-war-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.g-war-table td { padding: 4px 0; border-bottom: 1px dotted #a99f86; }
+.g-war-table td:last-child { text-align: right; font-weight: 600; }
+.g-war-actions { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.g-war-actions .mk-main { flex: 1; }

@@ -11,7 +11,7 @@ import { rollFashion } from './setup.ts'
 import { businessAtEntry, money } from './market.ts'
 import { whyNot } from './explain.ts'
 import { acculturate, cheapestMove, decayStigmas, deportRisk, emigrate, grewUpCitizen, naturalize, emigrationSummary } from './emigration.ts'
-import { backToFront, frontTurn, scenarioDraft, volunteerAsk, volunteerSides } from './war.ts'
+import { backToFront, finishWithoutSoldier, frontTurn, scenarioDraft, volunteerAsk, volunteerSides } from './war.ts'
 import { afterCard, atSegment } from './items.ts'
 import { pawn, sellable } from './life.ts'
 import { afterCardPoles, disasterMiss, familismCohesion, familismPrice } from './poles.ts'
@@ -159,10 +159,11 @@ export function* enterSegment(g: G, p: Player): Flow {
     if (!m || p.meaning?.id === 'серость') { say(g, p, 'итог жизни: смысла так и не нашлось'); addParam(g, p, 'псих', lr.none, ctx) }
     else if (happinessOf(g, p) * 2 < m.conds.reduce((a, k) => a + k.points, 0)) { say(g, p, 'итог жизни: смысл выполнен меньше чем наполовину'); addParam(g, p, 'псих', lr.half, ctx) }
   }
-  // Жетоны ◆: три на входе в Молодость, неиспользованные сгорают на выходе.
-  p.youthTokens = seg === 'Молодость' ? g.c.tables.youthTokens : 0
+  // Жетоны ◆: три на входе в Молодость, неиспользованные сгорают на выходе. В режиме «Фронт» Рынка молодости нет: герой задан пресетом.
+  p.youthTokens = seg === 'Молодость' && g.s.config.scenario !== 'война' ? g.c.tables.youthTokens : 0
   // «Старый офицер» — ключ к «Офицерскому званию»: аттестация и без пяти лет Стажа.
-  if (seg === 'Зрелость' && p.cls === 'Армия' && has(g, p, 'Присяга') && (p.stazh >= 5 || has(g, p, 'Старый офицер')) && !has(g, p, 'Офицерское звание')) {
+  // В режиме «Фронт» звание задаёт пресет (ветеран остаётся рядовым) — аттестации нет.
+  if (seg === 'Зрелость' && p.cls === 'Армия' && has(g, p, 'Присяга') && (p.stazh >= 5 || has(g, p, 'Старый офицер')) && !has(g, p, 'Офицерское звание') && g.s.config.scenario !== 'война') {
     const stat = p.stats['Интеллект'] >= p.stats['Харизма'] ? 'Интеллект' as const : 'Харизма' as const
     const adv = p.predisp === stat ? 1 : 0
     const roll = yield* checkDice(g, p, adv, { stat, dc: 12, value: p.stats[stat], what: 'аттестация' })
@@ -188,7 +189,7 @@ export function* enterSegment(g: G, p: Player): Flow {
     yield* naturalize(g, p)
   }
   // «Присяга» — выбор (23.11): согласие — статус; отказ ничего не стоит, класс остаётся, статуса нет (позже — только событием).
-  if (seg === 'Молодость' && p.cls === 'Армия' && p.citizenship.includes(p.country)) {
+  if (seg === 'Молодость' && p.cls === 'Армия' && p.citizenship.includes(p.country) && !has(g, p, 'Присяга')) {
     const a = yield* ask(g, p, 'предмет', 'Присяга: ты входишь в Молодость в армейской семье. Принимаешь «Присягу»?', [
       { id: 'да', label: 'принять «Присягу»', note: 'ключ Армии: аттестация на «Офицерское звание» в Зрелости' },
       { id: 'нет', label: 'отказаться', note: 'класс Армия остаётся; статус потом — только событием' },
@@ -526,6 +527,11 @@ export function* playerTurn(g: G, p: Player): Flow {
       const cell = yield* move(g, p, steps)
       if (p.alive && !p.finished) {
         if (p.inst?.kind === 'фронт') { if (wasInst) yield* frontTurn(g, p) } else if (p.inst) { if (wasInst) yield* instTurn(g, p) } else if (cell) yield* resolveCell(g, p, cell)
+      }
+      // Режим «Фронт»: солдат выбыл (комиссия, плен, гибель) — войну доигрывает хранитель, рынка уже нет: партия кончается.
+      if (g.s.config.scenario === 'война' && p.rules['повестка режима'] && p.inst?.kind !== 'фронт' && !leave) {
+        yield* finishWithoutSoldier(g)
+        if (g.s.war?.n !== Number(p.rules['повестка режима'].arg)) return
       }
     }
     if (p.alive && !p.finished && !p.inst && p.skip === 0) money(g, p)

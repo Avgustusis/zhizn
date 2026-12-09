@@ -13,7 +13,7 @@ export function cardById(id: string): Card | undefined {
   const e = content.front.events.find((x) => x.id === id)
   if (!e) return undefined
   const cell = content.front.cells.find((x) => x.cell === e.cell)?.title ?? ''
-  return { id: e.id, n: e.n, title: e.title, text: e.text, src: `Клетка ${e.cell > 0 ? '+' : ''}${e.cell} «${cell}», D10 = ${e.n} · ${e.src}`, kind: 'Б', tags: e.tags, effect: e.effect }
+  return { id: e.id, n: e.n, title: e.title, text: e.text, src: `Клетка ${e.cell > 0 ? '+' : e.cell < 0 ? '−' : ''}${Math.abs(e.cell)} «${cell}», D10 = ${e.n} · ${e.src}`, kind: 'Б', tags: e.tags, effect: e.effect }
 }
 
 /** Действие рынка по id варианта («…@знакомство» — то же действие по знакомству). */

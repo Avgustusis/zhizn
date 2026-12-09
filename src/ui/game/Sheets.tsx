@@ -454,7 +454,7 @@ function Options({ req, onAnswer, words, market, quick }: { req: Request; onAnsw
 // ── Карта ────────────────────────────────────────────────────────────────
 
 /** Карта события листом поверх дела: краска колоды, иллюстрация (место под неё), правило, варианты или «что вышло». */
-export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom }: { s: GameState; card: { at: number; end: number; ev: CardEv }; req: Request | null; onAnswer: (id: string) => void; onClose: () => void; hideFrom?: number }) {
+export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom, trumps }: { s: GameState; card: { at: number; end: number; ev: CardEv }; req: Request | null; onAnswer: (id: string) => void; onClose: () => void; hideFrom?: number; trumps?: { before: string[]; after: string[] } }) {
   const [leaving, leave] = useLeave(onClose)
   const card = cardById(shown.ev.id)
   if (!card) return null
@@ -485,6 +485,14 @@ export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom }: 
       <div className={`mk-art g-art g-art-${technique.split(' ')[0]}`}><span>Иллюстрация · {technique}</span></div>
       {card.text && <p className="mk-card-text">{card.text}</p>}
       {head && <div className="mk-card-rule"><SrcLayout src={head} channel={channel} /></div>}
+      {/* Какие козыри подходят к этой карте — видно сразу, гадать не надо (Август, 08.12). */}
+      {trumps && (trumps.before.length > 0 || trumps.after.length > 0) && (
+        <div className="g-card-trumps" role="note">
+          <b>Козыри к этой карте</b>
+          {trumps.before.length > 0 && <p><small>до броска, к проверке:</small> {trumps.before.join(', ')}</p>}
+          {trumps.after.length > 0 && <p><small>после броска — смягчить потерю:</small> {trumps.after.join(' ')}</p>}
+        </div>
+      )}
       {choice && <Options req={choice} onAnswer={onAnswer} words={ow?.words} />}
       {mine && !choice && (
         <div className="g-card-ask">

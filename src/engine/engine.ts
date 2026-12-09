@@ -8,7 +8,7 @@ import { settle } from './meaning.ts'
 import { newState, setup } from './setup.ts'
 import { playerTurn } from './turn.ts'
 import { foresight, worldTurn } from './world.ts'
-import { frontRound } from './war.ts'
+import { frontRound, scenarioOver } from './war.ts'
 import type { Content, GameConfig, GameState, Player, Request, SaveFile } from './types.ts'
 
 export interface EngineOptions {
@@ -106,10 +106,12 @@ export class Engine {
     const s = g.s
     if (s.phase === 'подготовка') { yield* setup(g); this.firstSeat(); return }
     // Конец круга: сначала хранитель часов на «Фронте», потом мировой ход.
-    if (s.frontDue) { delete s.frontDue; yield* frontRound(g); return }
-    if (s.worldDue) { delete s.worldDue; yield* worldTurn(g); this.endCheck(); return }
+    if (s.frontDue) { delete s.frontDue; yield* frontRound(g); if (scenarioOver(g)) this.finish(); return }
+    if (s.worldDue) { delete s.worldDue; yield* worldTurn(g); if (scenarioOver(g)) return this.finish(); this.endCheck(); return }
     const p = s.players[s.current]
     if (active(p)) yield* playerTurn(g, p)
+    // Режим «Фронт»: война героя кончилась — партия тоже (Август, 08.12: «плашка с итогами войны и выход»).
+    if (scenarioOver(g)) return this.finish()
     this.nextSeat()
   }
 

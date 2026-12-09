@@ -207,7 +207,8 @@ function enemyOf(g: G, id: number): number | undefined {
 export function* scenarioDraft(g: G, p: Player): Flow<boolean> {
   if (g.s.config.scenario !== 'война' || g.s.config.seats[p.seat]?.ai || !alive(p) || p.inst || p.rules['повестка режима']) return false
   if (!T(g).draft.segs.includes(segNameOf(p))) return false
-  p.rules['повестка режима'] = {}
+  // Пресет: первый ход — смысл, клетка и рынок; повестка — со второго (Август, 08.12).
+  if (g.s.config.preset && p.turns < 2) return false
   let w = g.s.war && g.s.war.over === undefined ? g.s.war : undefined
   if (!w) {
     const foe = enemyOf(g, p.country)
@@ -215,20 +216,22 @@ export function* scenarioDraft(g: G, p: Player): Flow<boolean> {
     g.s.world.relations[`${Math.min(p.country, foe)}-${Math.max(p.country, foe)}`] = 'вражда'
     w = openWar(g, [[p.country], [foe]], false, false)
   }
+  // Номер войны героя: режим кончается с ней, даже если следом мир начнёт новую.
+  p.rules['повестка режима'] = { arg: String(w.n) }
   let side = sideOf(w, p.country)
   const foreign = side === undefined
   if (side === undefined) {
     const ally = ([0, 1] as Side[]).find((s) => w.sides[s].some((id) => relation(g, p.country, id) === 'союз'))
     side = ally ?? ([0, 1] as Side[]).find((s) => !w.sides[s].some((id) => relation(g, p.country, id) === 'вражда')) ?? 0
   }
+  // Звание задано жизнью (пресетом): офицер идёт офицером, рядовой — рядовым, как в обычной партии (Август, 08.12).
   const officer = has(g, p, 'Офицерское звание')
   const foe = names(g, w.sides[1 - side])
-  const a = yield* ask(g, p, 'фронт', `Повестка: ${p.name}, ${foreign ? `война ${names(g, w.sides[side])} против ${foe} — добровольцем` : `${names(g, w.sides[side])} воюет против ${foe}`}. Явиться на «Фронт».`, [
-    // Звание уже есть — идёт офицером; нет — выбор.
-    ...(officer ? [] : [{ id: 'рядовым', label: 'рядовым', note: 'событие клетки — строка для всех; «Беречь себя» смягчает потери' }]),
-    { id: 'офицером', label: officer ? 'офицером («Офицерское звание»)' : 'офицером — «Офицерское звание»', note: 'строка «Офицер» в событиях; переброс d4 шагов; каждая потеря физ. на 1 меньше' },
+  yield* ask(g, p, 'фронт', `Повестка: ${p.name}, ${foreign ? `война ${names(g, w.sides[side])} против ${foe} — добровольцем` : `${names(g, w.sides[side])} воюет против ${foe}`}. Явиться на «Фронт».`, [
+    officer
+      ? { id: 'офицером', label: 'явиться офицером («Офицерское звание»)', note: 'строка «Офицер» в событиях; переброс d4 шагов; каждая потеря физ. на 1 меньше' }
+      : { id: 'рядовым', label: 'явиться рядовым', note: 'событие клетки — строка для всех; «Беречь себя» смягчает потери' },
   ], { force: true })
-  if (a === 'офицером' && !officer) yield* gainItem(g, p, 'Офицерское звание')
   // Сборы и учебка (решение Claude, 08.12): доходягой на фронт не приходят — иначе первая же потеря даёт комиссию,
   // и войну, ради которой режим, не увидеть. Физ. и псих. ниже нуля подтягиваются до 0.
   const fix = (['физ', 'псих'] as const).filter((k) => (k === 'физ' ? p.phys : p.psy) < 0)
@@ -557,6 +560,21 @@ function captivity(g: G, p: Player, captor: number): void {
 }
 
 // ── Круг и хранитель часов ──────────────────────────────────────────────
+
+/** Режим «Фронт»: солдат выбыл раньше конца войны (комиссия, плен, гибель, Генштаб) — войну сразу доигрывает хранитель. */
+export function* finishWithoutSoldier(g: G): Flow {
+  const w = g.s.war
+  if (!w || w.over !== undefined || soldiers(g, w).length) return
+  log(g, 'солдат выбыл — войну доигрывает хранитель часов')
+  yield* instant(g, w)
+}
+
+/** Режим «Фронт» кончается с войной героя: повестка была, а этой войны больше нет (кончилась или сменилась новой). */
+export function scenarioOver(g: G): boolean {
+  if (g.s.config.scenario !== 'война') return false
+  const n = g.s.players.map((p) => p.rules['повестка режима']?.arg).find(Boolean)
+  return n !== undefined && g.s.war?.n !== Number(n)
+}
 
 /** Конец круга: хранитель бросает атаку за каждую сторону без солдат-игроков; солдат нет ни у кого — бросок на победителя. */
 export function* frontRound(g: G): Flow {

@@ -6,7 +6,9 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { ARCHETYPES, bureauName } from '../../engine/ai/persona.ts'
+import { PRESETS, type Preset } from '../../engine/presets.ts'
 import type { GameConfig, SeatConfig } from '../../engine/types.ts'
+import { artUrl, raceArt } from './art.ts'
 import { splitName } from './content.ts'
 
 /** Сводка сохранённой партии — для папки: кто за столом, режим, круг, год Счёта, когда сохранено. */
@@ -44,6 +46,9 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
   // «Война» (Август, 08.12) — «Быль» с режимом войны: детство и юность за минуту, в Молодости — повестка.
   const [mode, setMode] = useState<'dice' | 'tale' | 'war'>('dice')
   const start = mode === 'tale' ? 'tale' : 'dice'
+  // Режим «Фронт» — один игрок и один из четырёх готовых героев (Август, 08.12).
+  const [preset, setPreset] = useState<Preset>('призывник')
+  const war = mode === 'war'
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000))
   const [typing, setTyping] = useState<number | null>(null)
   const [signed, setSigned] = useState(false)
@@ -69,11 +74,14 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const humans = seats.filter((x) => !x.ai).length
-  const ready = humans > 0 && seats.every((x) => x.name.trim()) && typing === null
+  const ready = war ? !!seats[0]?.name.trim() && typing === null : humans > 0 && seats.every((x) => x.name.trim()) && typing === null
   const sign = () => {
     if (!ready || signed) return
     setSigned(true)
-    window.setTimeout(() => onStart({ span: 'one', start, seed, seats: seats.map((x) => ({ ...x, name: x.name.trim() })), ...(mode === 'war' ? { scenario: 'война' as const } : {}) }), 650)
+    const config: GameConfig = war
+      ? { span: 'one', start: 'dice', seed, seats: [{ name: seats[0].name.trim() }], scenario: 'война', preset }
+      : { span: 'one', start, seed, seats: seats.map((x) => ({ ...x, name: x.name.trim() })) }
+    window.setTimeout(() => onStart(config), 650)
   }
 
   return (
@@ -84,9 +92,9 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
         <h1 className="g-form-title">Назначение инспекторов</h1>
         <p className="g-form-lead">Настоящим назначаются ведущие Летописи мира на эпоху. В документах служащего есть только табельный номер.</p>
 
-        <h2 className="g-form-h">Места за столом</h2>
-        <ol className="g-seats">
-          {seats.map((t, i) => (
+        <h2 className="g-form-h">{war ? 'Позывной' : 'Места за столом'}</h2>
+        <ol className={'g-seats' + (war ? ' g-seats-one' : '')}>
+          {(war ? seats.slice(0, 1) : seats).map((t, i) => (
             <li key={i} className="g-seat">
               <div className="g-type-line">
                 <span className={'g-typed' + (typing === i ? ' typing' : '')}>{t.name || <span className="g-typed-empty">позывной</span>}</span>
@@ -95,7 +103,7 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
                 <button className="g-chip" onClick={() => typeName(i)}>Случайно</button>
                 <input className="g-seat-input" value={t.name} onChange={(ev) => setSeat(i, { name: ev.target.value })} aria-label="позывной вручную" placeholder="или вписать от руки" />
               </div>
-              <div className="g-seat-row">
+              {!war && <div className="g-seat-row">
                 <select value={t.ai ?? ''} onChange={(ev) => setSeat(i, { ai: (ev.target.value || undefined) as SeatConfig['ai'], ...(ev.target.value && !t.archetype ? { archetype: randomArchetype() } : {}) })}>
                   <option value="">Человек</option>
                   {AI_LEVELS.map(([id, label]) => <option key={id} value={id}>ИИ · {label}</option>)}
@@ -109,25 +117,47 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
                   <label className="g-small">Год рождения игрока <input type="number" value={t.born ?? ''} placeholder="—" onChange={(ev) => setSeat(i, { born: ev.target.value ? Number(ev.target.value) : undefined })} /></label>
                 )}
                 {seats.length > 1 && <button className="g-chip ghost" onClick={() => setSeats((x) => x.filter((_, j) => j !== i))} aria-label="убрать место">✕</button>}
-              </div>
+              </div>}
             </li>
           ))}
         </ol>
-        {seats.length < 6 && (
+        {!war && seats.length < 6 && (
           <div className="g-seat-row">
             <button className="g-chip" onClick={() => setSeats((x) => [...x, aiSeat()])}>+ Место ИИ</button>
             <button className="g-chip" onClick={() => { setSeats((x) => [...x, { name: '' }]); window.setTimeout(() => typeName(seats.length), 0) }}>+ Место человека</button>
           </div>
         )}
-        {humans === 0 && <p className="g-warn">Нужен хотя бы один человек за столом.</p>}
+        {!war && humans === 0 && <p className="g-warn">Нужен хотя бы один человек за столом.</p>}
 
         <h2 className="g-form-h">Порядок эпохи</h2>
         <div className="g-modes">
           <label className={mode === 'dice' ? 'on' : ''}><input type="radio" checked={mode === 'dice'} onChange={() => setMode('dice')} /> <b>Быль</b> · «Биография»<small>Мир и рождение — по кубикам.</small></label>
           <label className={mode === 'tale' ? 'on' : ''}><input type="radio" checked={mode === 'tale'} onChange={() => setMode('tale')} /> <b>Сказка</b> · «Легенда»<small>Мир собирают люди за столом по очереди, начиная с младшего; героя каждый собирает сам.</small></label>
-          <label className={'g-mode-war' + (mode === 'war' ? ' on' : '')}><input type="radio" checked={mode === 'war'} onChange={() => setMode('war')} /> <b>Война</b> · «Фронт»<small>Мир — по кубикам. Детство и юность пролетают за минуту, в Молодости приходит повестка: страна воюет, ты — на передовой. Фронт — по полю «Фронт»: трек войны и 140 событий.</small></label>
+          <label className={'g-mode-war' + (mode === 'war' ? ' on' : '')}><input type="radio" checked={mode === 'war'} onChange={() => { setMode('war'); if (seats[0]?.ai) setSeat(0, { ai: undefined }) }} /> <b>Фронт</b> · «Война»<small>Один игрок и готовый герой. Мир — пять строёв, среди них военная диктатура, госсоциализм, национализм и теократия (у них свои правила на фронте). Партия начинается с повестки и кончается с войной.</small></label>
           <label className="off"><input type="radio" disabled /> <b>Род</b> · «Родословная», «Сага»<small>Поколения — после интерфейса.</small></label>
         </div>
+
+        {war && (
+          <>
+            <h2 className="g-form-h">Кто идёт на фронт</h2>
+            <div className="g-presets" role="radiogroup" aria-label="герой режима «Фронт»">
+              {PRESETS.map((x) => {
+                const art = raceArt(x.race)
+                return (
+                  <button key={x.id} role="radio" aria-checked={preset === x.id} className={'g-preset' + (preset === x.id ? ' on' : '')} onClick={() => setPreset(x.id)}>
+                    {art && <img src={artUrl(art)} alt="" />}
+                    <span className="g-preset-text">
+                      <b>{x.title}</b>
+                      <small className="g-preset-meta">{x.rank} · {x.sex === 'м' ? 'мужчина' : 'женщина'}, {x.race.toLowerCase()} · {x.seg} · {x.cls}</small>
+                      <span className="g-preset-legend">{x.legend}</span>
+                      {x.items.length > 0 && <small className="g-preset-kit">{x.items.map((n) => `«${n}»`).join(', ')}</small>}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        )}
 
         <details className="g-service">
           <summary>Служебное</summary>

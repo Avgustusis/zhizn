@@ -5,13 +5,14 @@
  */
 import { ask, say, type Flow, type G } from './core.ts'
 import { kindOf, newCtx, relation, type Ctx } from './cond.ts'
+import type { Node } from '../data/schema.ts'
 import { addParam, gainItem, leaveInst, rollDie, setClass } from './change.ts'
-import { spend } from './checks.ts'
+import { playable, spend } from './checks.ts'
 import { run } from './exec.ts'
 import { emigrate } from './emigration.ts'
 import { stab } from './world.ts'
 import { offFront } from './war.ts'
-import type { Cls, Held, Player, Stat } from './types.ts'
+import type { Cls, Held, Player, Stat, Tag } from './types.ts'
 
 type Play = NonNullable<ReturnType<G['items']['get']>>['play'] extends (infer X)[] | undefined ? X : never
 
@@ -129,6 +130,70 @@ export function* playMenu(g: G, p: Player): Flow {
   if (any) yield* any.run(g, p)
   else yield* afterEffect(g, p, x.pl.rule)
   yield* risk(g, p, x.h)
+}
+
+// ── Козыри до и после броска (Август, 08.12) ───────────────────────────
+
+type Loss = 'физ' | 'псих' | 'возм'
+
+/**
+ * Козыри, которые смягчают потерю параметра: эффект с карты — только прибавки, и среди них — этот параметр
+ * («Лечение за границей» +5 физ., «Семейные сбережения» +5 возм., «Кофе» +2 псих., знакомые «Массажист», «Психолог»…).
+ */
+export function protectivePlays(g: G, p: Player, param: Loss): { id: string; h: Held; pl: Play; n: number; label: string }[] {
+  const out: { id: string; h: Held; pl: Play; n: number; label: string }[] = []
+  for (const h of p.items) {
+    const item = g.items.get(h.name)
+    if (!item?.play || h.spouse) continue
+    item.play.forEach((pl, i) => {
+      if (!pl.effect || pl.tags || pl.any) return
+      if (!pl.effect.every((x) => 'add' in x && Object.values(x.add).every((v) => (v ?? 0) > 0))) return
+      const n = pl.effect.reduce((a, x) => a + ('add' in x ? (x.add[param] ?? 0) : 0), 0)
+      if (n > 0) out.push({ id: `${h.uid}:${i}`, h, pl, n, label: `«${h.name}»: +${n} ${param}.` })
+    })
+  }
+  return out
+}
+
+/**
+ * После броска — только защитные (решено с Августом 08.12): карта уже решила потерю, но она ещё не сработала —
+ * человек может смягчить её козырем (сначала прибавка, потом потеря: от гибели тоже спасает). «+5 после броска» к
+ * проверке — нет. ИИ этого вопроса не получает: он играет такие карты «в любой момент», как раньше.
+ */
+export function* softenLoss(g: G, p: Player, param: Loss, delta: number, ctx: Ctx): Flow {
+  if (delta >= 0 || !ctx.card || g.s.config.seats[p.seat]?.ai) return
+  const list = protectivePlays(g, p, param)
+  if (!list.length) return
+  const id = yield* ask(g, p, 'козырь', `Потеря: ${param} −${-delta}. Смягчить козырем, пока не сработала?`, [
+    ...list.map((x) => ({ id: x.id, label: x.label, ...(kindOf(g, x.h) === 'антикозырь' ? { note: 'антикозырь: катастрофа на d6 1–2' } : {}) })),
+    { id: 'нет', label: 'принять потерю' },
+  ], { card: ctx.card, force: true })
+  const x = list.find((v) => v.id === id)
+  if (!x) return
+  spend(g, p, x.h)
+  say(g, p, `«${x.h.name}» смягчает потерю`)
+  yield* run(g, p, x.pl.effect!, newCtx('правило', { card: x.h.name }))
+  yield* afterEffect(g, p, x.pl.rule)
+  yield* risk(g, p, x.h)
+}
+
+/** Что из потерь карта может отнять: параметры с вычетом где-нибудь в её шагах. */
+function lossesIn(nodes: unknown, out = new Set<Loss>()): Set<Loss> {
+  if (Array.isArray(nodes)) { nodes.forEach((x) => lossesIn(x, out)); return out }
+  if (!nodes || typeof nodes !== 'object') return out
+  for (const [k, v] of Object.entries(nodes)) {
+    if (k === 'add' && v && typeof v === 'object') { for (const [param, n] of Object.entries(v)) if ((param === 'физ' || param === 'псих' || param === 'возм') && (n as number) < 0) out.add(param) }
+    else lossesIn(v, out)
+  }
+  return out
+}
+const hasCheck = (nodes: unknown): boolean => JSON.stringify(nodes ?? null).includes('"check"')
+
+/** Подсказка на листе карты: какие козыри к ней подходят — до броска (к проверке) и после (смягчить потерю). */
+export function cardTrumps(g: G, p: Player, card: { tags: string[]; effect: Node[] }): { before: string[]; after: string[] } {
+  const before = hasCheck(card.effect) ? playable(g, p, card.tags as Tag[]).map((x) => `«${x.h.name}» ${x.auto ? 'автоуспех' : `+${x.add}`}`) : []
+  const after = [...lossesIn(card.effect)].flatMap((param) => protectivePlays(g, p, param).map((x) => x.label))
+  return { before: [...new Set(before)], after: [...new Set(after)] }
 }
 
 // ── По ситуации ─────────────────────────────────────────────────────────

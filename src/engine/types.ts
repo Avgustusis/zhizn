@@ -327,6 +327,8 @@ export interface GameConfig {
    * Молодости — повестка, страна воюет. Дальше — фронт по полю соавтора (src/data/front.json).
    */
   scenario?: 'война'
+  /** Герой режима «Фронт» (presets.ts): призывник, ветеран, лейтенант, комбриг. */
+  preset?: 'призывник' | 'ветеран' | 'лейтенант' | 'комбриг'
 }
 
 export interface GameState {

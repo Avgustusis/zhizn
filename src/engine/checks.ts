@@ -252,7 +252,8 @@ export function* runCheck(g: G, p: Player, check: Check, ctx: Ctx, askStat = fal
 const net = (adv: boolean, dis: boolean): number => (adv && !dis ? 1 : dis && !adv ? -1 : 0)
 
 /** Козыри, антикозыри и расходные вещи игрока, которыми можно усилить проверку с этими тегами. */
-function playable(g: G, p: Player, tags: Tag[]): { h: Held; i: number; add: number; auto: boolean }[] {
+/** Козыри к проверке с этими тегами (прибавка или автоуспех) — до броска. */
+export function playable(g: G, p: Player, tags: Tag[]): { h: Held; i: number; add: number; auto: boolean }[] {
   const out: { h: Held; i: number; add: number; auto: boolean }[] = []
   for (const h of p.items) {
     const item = g.items.get(h.name)

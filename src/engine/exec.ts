@@ -7,7 +7,7 @@ import { firstCheck, polesIn, previewCheck, runCheck, spend, strongIn, type Chec
 import { RULE_NOTES, runRule } from './rules.ts'
 import { frontLoss } from './war.ts'
 import { epidemicSoft } from './items.ts'
-import { keepClass, saveVozm } from './tricks.ts'
+import { keepClass, saveVozm, softenLoss } from './tricks.ts'
 import { poleDelta } from './poles.ts'
 import type { Player, Stat } from './types.ts'
 import { gsClass } from './family.ts'
@@ -51,6 +51,8 @@ function* runNode(g: G, p: Player, n: Node, ctx: Ctx): Flow {
       if (param === 'физ' && d < 0) d = note('«Фильтр-бочка»', d, Math.min(0, d + epidemicSoft(g, p, ctx.card)))
       // «Офшор», «Сосед-электрик»: потеря Возможностей на картах.
       if (param === 'возм' && d < 0 && ctx.source === 'карта') d = note('предмет', d, yield* saveVozm(g, p, d, ctx))
+      // Козыри после броска — только защитные: смягчить потерю, пока не сработала (Август, 08.12).
+      if ((param === 'физ' || param === 'псих' || param === 'возм') && d < 0 && p.alive) yield* softenLoss(g, p, param, d, ctx)
       addParam(g, p, param, d, { ...c, base: delta, parts })
     }
   } else if ('say' in n) say(g, p, n.say)
