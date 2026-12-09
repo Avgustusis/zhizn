@@ -3,11 +3,12 @@
  * тап по радио — шкала настройки со всеми станциями и правилом режима. Выбор станции у каждого места свой
  * и помнится до новой партии. Музыка — когда у станции есть записи (src/assets/radio, см. docs/RADIO.md).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { GameState, Player } from '../../engine/types.ts'
 import { Air, audio, staticBurst, VOLUME } from './air.ts'
 import { toMorse, type Slot } from './morse.ts'
 import { bulletin, bureauNews, dialAt, entryPoint, jammedNews, msToHour, nextTrack, notePlayed, specialMoments, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
+import { hush } from './vinyl.ts'
 import { wires } from './world.ts'
 import './radio.css'
 
@@ -143,7 +144,10 @@ const speaker = {
   },
 }
 
-function useMusic(st: Station | undefined) {
+/** Полка пластинок открыта — приёмник молчит (Август, 09.12). */
+const useHushed = (): boolean => useSyncExternalStore(hush.subscribe, hush.get, hush.get)
+
+function useMusic(st: Station | undefined, hushed = false) {
   const list = useMemo(() => (st ? tracksOf(st) : []), [st])
   const [on, setOn] = useState(false)
   const [track, setTrack] = useState<Track>()
@@ -155,14 +159,18 @@ function useMusic(st: Station | undefined) {
     speaker.onFail = () => setOn(false)
     return () => { speaker.stop(); speaker.onTrack = undefined; speaker.onSlot = undefined; speaker.onFail = undefined }
   }, [])
-  // Станция сменилась на ходу (другое место, переворот, переезд) или радио выключили — динамик следом.
+  // Станция сменилась на ходу (другое место, переворот, переезд) или радио выключили — динамик следом. Открыли полку
+  // пластинок — короткая помеха и тишина; закрыли — приёмник снова ловит станцию, как при настройке (Август, 09.12).
   useEffect(() => {
-    if (on && st && (list.length || live)) speaker.tune(st, list)
-    else speaker.stop()
-  }, [on, st, list, live])
+    if (on && st && !hushed && (list.length || live)) speaker.tune(st, list)
+    else {
+      if (hushed && speaker.st) staticBurst(0.35)
+      speaker.stop()
+    }
+  }, [on, st, list, live, hushed])
   const toggle = () => {
     if (on) { setOn(false); speaker.stop(); return }
-    if (!st) return
+    if (!st || hushed) return
     setOn(true)
     audio() // звук просыпается прямо в нажатии
     speaker.tune(st, list)
@@ -269,7 +277,8 @@ export function Radio({ s, p: shown, humans = 1 }: { s: GameState; p: Player; hu
   const { knob, set: setKnob, shared, share } = useKnob(s.config.seed, p.seat)
   const st = tuned(t, knob.code)
   const off = !!knob.off || !st
-  const music = useMusic(off ? undefined : st)
+  const hushed = useHushed()
+  const music = useMusic(off ? undefined : st, hushed)
   useSpecial(s, p)
   const [dial, setDial] = useState(false)
   const ws = wires(s.log)
@@ -277,15 +286,15 @@ export function Radio({ s, p: shown, humans = 1 }: { s: GameState; p: Player; hu
   // Служебная волна: в строке — точки и тире того, что сейчас в эфире, и расшифровка.
   const text = music.slot ? `${toMorse(music.slot.text)} — ${music.slot.kind === 'шифровка' ? 'шифровка' : 'расшифровка'}: ${music.slot.text}` : st ? bulletin(ws, st, jammedNews(s, p)) : ''
   return (
-    <div className={'mk-radio g-radio' + (off ? ' off' : '')}>
+    <div className={'mk-radio g-radio' + (off || hushed ? ' off' : '')}>
       <button className="g-radio-tune" onClick={() => setDial(true)} aria-label="шкала настройки радио">
         <span className="mk-grille" />
         <span className="g-radio-body">
-          <small>{off || !st ? 'Общая волна · выключено' : `«${st.name}» · ${st.freq} · ${music.slot ? '▪ передаёт' : music.track ? `♪ ${music.track.title}` : st.genre}`}</small>
-          <span className="mk-ticker">{!off && <span key={text} style={{ animationDuration: `${Math.max(18, Math.round(text.length * 0.13))}s` }}>{text}</span>}</span>
+          <small>{off || !st ? 'Общая волна · выключено' : hushed ? 'Общая волна · молчит: играет проигрыватель' : `«${st.name}» · ${st.freq} · ${music.slot ? '▪ передаёт' : music.track ? `♪ ${music.track.title}` : st.genre}`}</small>
+          <span className="mk-ticker">{!off && !hushed && <span key={text} style={{ animationDuration: `${Math.max(18, Math.round(text.length * 0.13))}s` }}>{text}</span>}</span>
         </span>
       </button>
-      {music.has && !off && <button className={'g-radio-btn' + (music.on ? ' on' : '')} onClick={music.toggle} aria-label={music.on ? 'остановить музыку' : 'включить музыку'}>{music.on ? '❚❚' : '▶'}</button>}
+      {music.has && !off && !hushed && <button className={'g-radio-btn' + (music.on ? ' on' : '')} onClick={music.toggle} aria-label={music.on ? 'остановить музыку' : 'включить музыку'}>{music.on ? '❚❚' : '▶'}</button>}
       <button className={'g-radio-btn power' + (off ? '' : ' on')} onClick={() => setKnob({ ...knob, off: !off })} aria-label={off ? 'включить радио' : 'выключить радио'}>⏻</button>
       {dial && (
         <Dial

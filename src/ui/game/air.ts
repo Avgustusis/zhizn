@@ -183,6 +183,9 @@ function interlude(ctx: AudioContext, out: AudioNode, at: number, kind: Interlud
   }
 }
 
+/** Запись эфира, а не эфир: с какой передачи начать, сколько их и что делать в конце. */
+export interface AirOptions { from?: number; limit?: number; onEnd?: () => void }
+
 /**
  * Эфир Бюро: помехи фоном, сообщение морзянкой (16 слов в минуту, 680 Гц), перебивка, тишина помех — и дальше по кругу.
  * Между сообщениями 7–10 секунд (Август, 08.12). news() — свежие строки сводки; onSlot — что сейчас в эфире.
@@ -190,15 +193,19 @@ function interlude(ctx: AudioContext, out: AudioNode, at: number, kind: Interlud
 export class Air {
   private timer?: ReturnType<typeof setTimeout>
   private step = 0
+  private sent = 0
   private bed?: AudioBufferSourceNode
   private out?: GainNode
   private cancel?: () => void
   private alive = false
   private news: () => string[]
   private onSlot: (s: Slot | undefined) => void
-  constructor(news: () => string[], onSlot: (s: Slot | undefined) => void) {
+  private opts: AirOptions
+  constructor(news: () => string[], onSlot: (s: Slot | undefined) => void, opts: AirOptions = {}) {
     this.news = news
     this.onSlot = onSlot
+    this.opts = opts
+    this.step = opts.from ?? 0
   }
 
   start(): void {
@@ -228,6 +235,9 @@ export class Air {
   private next(ctx: AudioContext): void {
     const out = this.out
     if (!this.alive || !out) return
+    // Пластинка служебной волны: передач столько, сколько записано, — и игла поднимается.
+    if (this.opts.limit !== undefined && this.sent >= this.opts.limit) { this.stop(); this.opts.onEnd?.(); return }
+    this.sent++
     const slot = slotAt(this.step++, this.news())
     this.onSlot(slot)
     const unit = unitMs(16) / 1000
@@ -254,4 +264,45 @@ export class Air {
     this.out = undefined
     this.onSlot(undefined)
   }
+}
+
+// ── Проигрыватель (Август, 09.12) ──────────────────────────────────────
+
+/**
+ * Игла: опускается — глухой стук и треск пыли по первым бороздкам; поднимается — короткий щелчок. Без звучащего
+ * контекста ждёт первого касания (вызывается из нажатия, так что обычно звучит сразу).
+ */
+export function needle(down: boolean): void {
+  const ctx = audio()
+  if (!ctx) return
+  whenRunning(ctx, () => {
+    const out = output(ctx, VOLUME)
+    const at = ctx.currentTime + 0.02
+    if (down) {
+      tone(ctx, out, at, 0.1, 95, 0.32, 'sine', 45)
+      hit(ctx, out, at, 0.05, 1600, 1.2, 0.8)
+      for (let i = 0; i < 22; i++) {
+        const t = at + 0.08 + Math.random() * 1.7
+        hit(ctx, out, t, 0.006 + Math.random() * 0.012, 2400 + Math.random() * 3800, 2.2, (0.35 + Math.random() * 0.6) * (1 - (t - at) / 2.2))
+      }
+      // Шорох поверхности: тихий тёплый шум, к концу затихает.
+      const src = ctx.createBufferSource()
+      src.buffer = noise(ctx)
+      src.loop = true
+      const f = ctx.createBiquadFilter()
+      f.type = 'lowpass'; f.frequency.value = 3200
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(0.035, at + 0.12)
+      g.gain.linearRampToValueAtTime(0, at + 1.9)
+      src.connect(f).connect(g).connect(out)
+      src.start(at)
+      src.stop(at + 2)
+      setTimeout(() => out.disconnect(), 2400)
+    } else {
+      hit(ctx, out, at, 0.035, 1500, 1.4, 0.7)
+      tone(ctx, out, at, 0.05, 130, 0.18, 'sine', 60)
+      setTimeout(() => out.disconnect(), 500)
+    }
+  })
 }

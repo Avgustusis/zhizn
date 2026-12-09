@@ -70,6 +70,8 @@ export type Slot = { kind: 'сводка' | 'шифровка'; text: string; af
  */
 export function slotAt(step: number, news: string[]): Slot {
   const after = INTERLUDES[step % INTERLUDES.length]
-  if (!news.length || step % 4 === 3) return { kind: 'шифровка', text: CIPHERS[Math.floor(step / 4) % CIPHERS.length], after }
+  // Без новостей (начало партии, пластинка служебной волны) — шифровки подряд, каждая своя, а не одна четыре раза.
+  if (!news.length) return { kind: 'шифровка', text: CIPHERS[step % CIPHERS.length], after }
+  if (step % 4 === 3) return { kind: 'шифровка', text: CIPHERS[Math.floor(step / 4) % CIPHERS.length], after }
   return { kind: 'сводка', text: news[(step - Math.floor(step / 4)) % news.length], after }
 }

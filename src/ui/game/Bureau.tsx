@@ -1,15 +1,17 @@
 /**
  * Вкладка «Бюро» (этап 5в-3): шкаф Генерального инспектора. «Письмо Предшественника» по главам (снимок лорбука
- * подгружается, только когда его открывают), «Азбука семи письменностей» постранично, место под правила для телефона.
+ * подгружается, только когда его открывают), «Азбука семи письменностей» постранично, полка пластинок (Август, 09.12),
+ * место под правила для телефона.
  */
 import { useEffect, useState } from 'react'
 import { artUrl } from './art.ts'
 import { inline, parseLetter, type Block, type Chapter } from './letter.ts'
 import { azbukaUrl } from './lore.ts'
+import { Vinyl } from './Vinyl.tsx'
 import { CULTURES } from '../../data/schema.ts'
 
-type Shelf = 'письмо' | 'азбука' | 'правила'
-const SHELVES: [Shelf, string][] = [['письмо', 'Письмо'], ['азбука', 'Азбука'], ['правила', 'Правила']]
+type Shelf = 'письмо' | 'азбука' | 'пластинки' | 'правила'
+const SHELVES: [Shelf, string][] = [['письмо', 'Письмо'], ['азбука', 'Азбука'], ['пластинки', 'Пластинки'], ['правила', 'Правила']]
 
 /** Глава письма загружается один раз на сеанс. */
 let cache: Chapter[] | undefined
@@ -120,6 +122,7 @@ export function Bureau() {
       </header>
       {shelf === 'письмо' && <Letter />}
       {shelf === 'азбука' && <Azbuka />}
+      {shelf === 'пластинки' && <Vinyl />}
       {shelf === 'правила' && (
         <div className="g-bu-rules">
           <h3>Рабочие обязанности</h3>
