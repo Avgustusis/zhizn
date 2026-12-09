@@ -223,8 +223,6 @@
 .g-stamp-btn.round { width: 104px; height: 104px; min-width: 0; padding: 0; border-radius: 50%; font-size: 17px; letter-spacing: .08em; position: static; margin: 4px auto 0; transform: rotate(-9deg); }
 .g-stamp-btn.round:active { transform: rotate(-9deg) scale(.92); }
 @keyframes g-stamp-ready { from { transform: rotate(-5deg) translateY(14px); opacity: 0; } }
-.g-tray-stamp { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: -2px 0 8px; }
-.g-tray-stamp small { font: 11px var(--mono); color: var(--muted); }
 /* Кости: крутятся, пока не заверены; заверенная «падает» на стол. */
 .mk-poly.g-spin { animation: g-spin .34s linear infinite; }
 .mk-poly.g-land { animation: g-land .38s cubic-bezier(.3,1.6,.5,1); }
@@ -283,9 +281,6 @@
 .g-roll h2 { margin: 2px 0 6px; }
 .g-roll .mk-mods { font-size: 13px; }
 .g-roll .mk-mods td { padding: 2px 0; }
-.g-roll-out { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
-.g-roll-out .mk-stamp-ok.big { margin: 0 0 0 6px; flex: none; }
-.g-roll-out .mk-main { flex: 1; }
 .g-move-to { margin: 6px 0 2px; }
 
 /* Поле в рамке, как доска нард: дерево, сукно, клинья по краям, планка посередине. */
@@ -307,12 +302,27 @@
 .g-tray-felt .mk-poly { filter: drop-shadow(0 4px 0 rgba(0,0,0,.42)) drop-shadow(0 7px 7px rgba(0,0,0,.3)); }
 
 /* Печать «Заверено»: круглая синяя, по кольцу — «Бюро переписи · бросок заверен», в середине — лента. */
-.g-tray-stamp { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 2px 0 0; min-height: 34px; }
+/* Ряд печати (Август, 09.12): печать, потом её оттиск на том же месте, итог — рядом; высота ряда одна и та же. */
+.g-seal-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); align-items: center; gap: 10px; margin: 2px 0 0; }
+.g-seal-row.side { grid-template-columns: 112px minmax(0, 1fr); }
+.g-seal-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.g-seal-col small { font: 11px/15px var(--mono); color: var(--muted); }
+.g-seal-l { justify-self: end; }
+.g-seal-r { min-width: 0; }
+.g-seal-row .mk-stamp-ok.big { margin: 0; font-size: 17px; letter-spacing: .08em; padding: 2px 6px; }
+.g-seal-row .mk-main { width: 100%; padding-left: 6px; padding-right: 6px; }
+.g-seal-row .g-move-to { margin: 0; font-size: 16px; }
+.g-seal-hint { margin: 0; font: 11.5px/1.4 var(--mono); color: var(--muted); }
+.g-overlay-roll .g-roll.g-still { animation: none; }
 .g-seal-btn {
   width: 112px; height: 112px; padding: 0; border: none; background: none; cursor: pointer; transform: rotate(-9deg);
   filter: drop-shadow(0 6px 10px rgba(0,0,0,.25)); animation: g-seal-ready .28s ease-out; -webkit-tap-highlight-color: transparent;
 }
 .g-seal-btn:active { transform: rotate(-9deg) scale(.9); }
+/* Оттиск: печать прижали к листу — без тени, чуть вдавлена, не нажимается. */
+.g-seal-btn.pressed { display: block; cursor: default; filter: none; animation: g-seal-press .2s ease-out; }
+.g-seal-btn.pressed:active { transform: rotate(-9deg); }
+@keyframes g-seal-press { from { transform: rotate(-9deg) scale(.9); } }
 @keyframes g-seal-ready { from { transform: rotate(-9deg) translateY(14px); opacity: 0; } }
 .g-seal-svg { width: 100%; height: 100%; display: block; }
 .g-seal-svg .g-seal-o { fill: rgba(243,239,230,.96); stroke: var(--blue); stroke-width: 4.5; }
@@ -320,7 +330,6 @@
 .g-seal-svg .g-seal-ring { font: 700 9.5px var(--mono); fill: var(--blue); letter-spacing: .06em; }
 .g-seal-svg .g-seal-band { fill: rgba(243,239,230,.98); stroke: var(--blue); stroke-width: 2.4; }
 .g-seal-svg .g-seal-word { font: 700 13.5px var(--mono); fill: var(--blue); letter-spacing: .06em; }
-.g-sealed { display: inline-block; margin-top: 4px; font: 700 14px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--blue); border: 3px double var(--blue); border-radius: 4px; padding: 4px 10px; transform: rotate(-6deg); animation: mk-stamp .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .g-overlay-roll .g-roll, .g-seal-btn { animation-duration: .01s !important; } }
 
 /* ── 08.12: лист броска — картонная папка (Август: вместо кремового квадрата; печать ложится на папку) ─────── */
@@ -346,13 +355,12 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='84' viewBox='0 0 30 84'%3E%3Cpath d='M15 16C29 27 1 49 15 60C29 71 1 27 15 16' fill='none' stroke='%23efe4cc' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M15 60C19 68 23 73 26 82' fill='none' stroke='%23efe4cc' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='15' cy='16' r='8.5' fill='%23a97b3f' stroke='%235e3f19' stroke-width='1.5'/%3E%3Ccircle cx='15' cy='60' r='8.5' fill='%23a97b3f' stroke='%235e3f19' stroke-width='1.5'/%3E%3Ccircle cx='15' cy='16' r='2' fill='%235e3f19'/%3E%3Ccircle cx='15' cy='60' r='2' fill='%235e3f19'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .g-overlay-roll .g-roll-body { padding-right: 36px; }
-.g-overlay-roll .g-roll .mk-roll-what, .g-overlay-roll .g-roll .g-roll-form, .g-overlay-roll .g-roll .g-small, .g-overlay-roll .g-tray-stamp small { color: #6b5233; }
+.g-overlay-roll .g-roll .mk-roll-what, .g-overlay-roll .g-roll .g-roll-form, .g-overlay-roll .g-roll .g-small, .g-overlay-roll .g-seal-col small, .g-overlay-roll .g-seal-hint { color: #6b5233; }
 .g-overlay-roll .g-roll .mk-mods td { border-color: rgba(90,60,20,.38); }
 /* Печать — чернилами по картону: подложка прозрачная, краска ложится на волокна. */
 .g-overlay-roll .g-seal-svg { mix-blend-mode: multiply; }
 .g-overlay-roll .g-seal-svg .g-seal-o { fill: rgba(243,239,230,.16); }
 .g-overlay-roll .g-seal-svg .g-seal-band { fill: rgba(243,239,230,.3); }
-.g-overlay-roll .g-sealed { mix-blend-mode: multiply; }
 
 /* ── Этап 5г-4: папка «Незакрытое дело» на бланке начала ─────────────── */
 .g-case {
@@ -425,7 +433,7 @@
   background: linear-gradient(170deg, rgba(255,255,255,.28), rgba(255,255,255,0) 35%), #ebe6d1;
   box-shadow: inset 0 0 0 1px rgba(60,60,30,.4), 0 1px 0 rgba(255,255,255,.25);
 }
-.g-overlay-roll .g-front-sheet .mk-roll-what, .g-overlay-roll .g-front-sheet .g-roll-form, .g-overlay-roll .g-front-sheet .g-small, .g-overlay-roll .g-front-sheet .g-tray-stamp small { color: #5b5c3c; }
+.g-overlay-roll .g-front-sheet .mk-roll-what, .g-overlay-roll .g-front-sheet .g-roll-form, .g-overlay-roll .g-front-sheet .g-small, .g-overlay-roll .g-front-sheet .g-seal-col small, .g-overlay-roll .g-front-sheet .g-seal-hint { color: #5b5c3c; }
 .g-overlay-roll .g-front-sheet .mk-mods td { border-color: rgba(70,70,40,.35); }
 
 /* ── 08.12: режим «Фронт» на бланке — один позывной и четыре героя ─────── */

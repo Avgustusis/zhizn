@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { loadContent } from '../src/data/content.ts'
 import { Engine } from '../src/engine/engine.ts'
@@ -119,6 +119,33 @@ describe('Экран партии (5б): что показать сейчас', 
     const acts: Act[] = [{ at: 1, label: 'Подработка', p: 0, id: 'подработка' }, { at: 3, label: 'Уйти добровольцем в армию', p: 0, id: 'молодость-армия' }]
     const n = notices({ log: l, seen: 0, human, acks: new Set(), acts, items: content.items })
     expect(n.map((x) => [x.title, x.at, x.end])).toEqual([['Рынок: Подработка', 1, 3], ['Рынок молодости: Уйти добровольцем в армию', 3, 4]])
+  })
+
+  it('Рынок молодости: пока движок ждёт кость игрока, окно «Что вышло» не открывается — сначала кость, потом окно с исходом (09.12)', () => {
+    const l: LogEvent[] = [{ t: 'ход', p: 0, round: 1 }, { t: 'предмет', p: 0, name: 'Присяга', how: 'получен' }]
+    const acts: Act[] = [{ at: 1, label: 'Уйти добровольцем в армию', p: 0, id: 'молодость-армия' }]
+    const input = { log: l, seen: 0, human, acks: new Set<number>(), acts, items: content.items }
+    const req: Request = { n: 2, player: 0, type: 'бросок', text: 'брось кости', options: [{ id: 'бросок', label: 'бросить кости' }], roll: { kind: 'кость', dice: [6], what: 'Рынок молодости: Уйти добровольцем в армию' } }
+    expect(view(input).notice).toBeDefined()
+    const waiting = view({ ...input, waiting: 0 })
+    expect(waiting.notice).toBeUndefined()
+    expect(askNow(waiting, req)).toBe('roll')
+    // Кость брошена, исход в журнале — окно открывается целиком.
+    const after = [...l, { t: 'бросок', p: 0, die: 6, value: 3, why: 'рынок молодости', tap: true }, { t: 'текст', p: 0, text: 'братство' }] as LogEvent[]
+    expect(view({ ...input, log: after }).notice).toMatchObject({ at: 1, end: 4 })
+    // Чужой бросок окно не держит.
+    expect(view({ ...input, waiting: 1 }).notice).toBeDefined()
+  })
+
+  it('печать броска: после касания на её месте — оттиск той же печати, итог рядом; лист итога не въезжает заново (09.12)', () => {
+    const tsx = readFileSync('src/ui/game/Sheets.tsx', 'utf-8')
+    expect(tsx).not.toContain('g-sealed')
+    expect(tsx).toContain('<SealButton pressed label="Бросок заверен" />')
+    expect(tsx).toMatch(/<RollSheet still=\{!!ev\.tap\}>/)
+    expect(tsx).toMatch(/<RollSheet move still=\{!!ev\.tap\}/)
+    const css = readFileSync('src/ui/game/game.css', 'utf-8')
+    expect(css).toContain('.g-overlay-roll .g-roll.g-still { animation: none; }')
+    expect(css).toMatch(/\.g-seal-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 112px minmax\(0, 1fr\)/)
   })
 
   it('разбор поправки: число в конце строки', () => {

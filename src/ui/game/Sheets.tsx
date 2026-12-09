@@ -73,11 +73,14 @@ export function StampButton({ lines, tone = 'red', round, archive, onPress, labe
   )
 }
 
-/** Круглая синяя печать «Заверено» (Август, 06.12: «сделай печать красивее»): по кольцу — «Бюро переписи · бросок заверен», в середине — лента со словом. */
-function SealButton({ onPress, label }: { onPress: () => void; label: string }) {
+/**
+ * Круглая синяя печать «Заверено» (Август, 06.12: «сделай печать красивее»): по кольцу — «Бюро переписи · бросок
+ * заверен», в середине — лента со словом. pressed — её оттиск на листе: та же печать на том же месте, уже не кнопка
+ * (Август, 09.12: нажимал круглую, а ложилась прямоугольная).
+ */
+function SealButton({ onPress, label, pressed }: { onPress?: () => void; label: string; pressed?: boolean }) {
   const [top, bottom] = sealRing(useContext(TrayContext))
-  return (
-    <button className="g-seal-btn" onClick={(ev) => { ev.stopPropagation(); onPress() }} aria-label={label}>
+  const svg = (
       <svg className="g-seal-svg" viewBox="0 0 120 120" aria-hidden>
         {/* Надписи по кольцу — дугами сверху и снизу, обе читаются прямо; лента их не закрывает. */}
         <defs>
@@ -92,9 +95,30 @@ function SealButton({ onPress, label }: { onPress: () => void; label: string }) 
         <rect x="5" y="47.5" width="110" height="25" rx="2" className="g-seal-band" />
         <text x="60" y="65.5" textAnchor="middle" className="g-seal-word">★ ЗАВЕРЕНО ★</text>
       </svg>
-    </button>
+  )
+  return pressed
+    ? <span className="g-seal-btn pressed" role="img" aria-label={label}>{svg}</span>
+    : <button className="g-seal-btn" onClick={(ev) => { ev.stopPropagation(); onPress?.() }} aria-label={label}>{svg}</button>
+}
+
+const SEALED = <SealButton pressed label="Бросок заверен" />
+
+/**
+ * Ряд печати (Август, 09.12: «папки скачут вверх-вниз»): печать, после касания — её оттиск на том же месте; итог броска
+ * встаёт рядом с ним, а не вместо, — высота папки не меняется (папка прибита к низу, и любая разница в высоте двигала
+ * её верх). side — печать слева, итог справа (лист хода, он узкий); иначе печать посередине, слева штамп, справа кнопка.
+ */
+function SealRow({ seal, note, left, right, side }: { seal: ReactNode; note?: string; left?: ReactNode; right?: ReactNode; side?: boolean }) {
+  return (
+    <div className={'g-seal-row' + (side ? ' side' : '')}>
+      {!side && <div className="g-seal-l">{left}</div>}
+      <div className="g-seal-col">{seal}<small>{note ?? '\u00a0'}</small></div>
+      <div className="g-seal-r">{right}</div>
+    </div>
   )
 }
+
+const tapHint = (n: number) => <p className="g-seal-hint">{n > 1 ? 'Коснись печати — кости встанут по одной.' : 'Коснись печати — кость встанет.'}</p>
 
 /** Уход листа: печать и движение вправо, потом — onDone. */
 function useLeave(onDone: () => void): [boolean, () => void] {
@@ -176,7 +200,7 @@ function TrayArt({ tray }: { tray: Tray }) {
 }
 
 /** Кости, чьё значение уже решено (старые сохранения): крутятся, каждое нажатие печати «Заверено» останавливает следующую. */
-function DiceTray({ dice, dropped = -1, onAll, size }: { dice: { die: number; value: number }[]; dropped?: number; onAll: () => void; size?: number }) {
+function DiceTray({ dice, dropped = -1, onAll, size, side, left, right }: { dice: { die: number; value: number }[]; dropped?: number; onAll: () => void; size?: number; side?: boolean; left?: ReactNode; right?: ReactNode }) {
   const [stopped, setStopped] = useState(0)
   const all = stopped >= dice.length
   const stop = () => {
@@ -187,12 +211,13 @@ function DiceTray({ dice, dropped = -1, onAll, size }: { dice: { die: number; va
   return (
     <>
       <Board>{dice.map((d, i) => <Die key={i} die={d.die} value={d.value} dim={all && i === dropped} spin={i >= stopped} size={size} />)}</Board>
-      {!all && (
-        <div className="g-tray-stamp">
-          <SealButton onPress={stop} label={dice.length > 1 ? `Заверить кость ${stopped + 1} из ${dice.length}` : 'Заверить бросок'} />
-          {dice.length > 1 && <small>{stopped + 1} из {dice.length}</small>}
-        </div>
-      )}
+      <SealRow
+        side={side}
+        seal={all ? SEALED : <SealButton onPress={stop} label={dice.length > 1 ? `Заверить кость ${stopped + 1} из ${dice.length}` : 'Заверить бросок'} />}
+        note={!all && dice.length > 1 ? `${stopped + 1} из ${dice.length}` : undefined}
+        left={all ? left : undefined}
+        right={all ? right : side ? tapHint(dice.length) : undefined}
+      />
     </>
   )
 }
@@ -201,7 +226,7 @@ function DiceTray({ dice, dropped = -1, onAll, size }: { dice: { die: number; va
  * Кости касанием (Август, 06.12): грани бегут по случайным последовательностям (dice.ts), каждое касание печати
  * «Заверено» останавливает следующую кость на той грани, что видна в этот миг. Остановлены все — onDone(грани).
  */
-function TapTray({ sides, onDone, size }: { sides: number[]; onDone: (faces: number[]) => void; size?: number }) {
+function TapTray({ sides, onDone, size, side }: { sides: number[]; onDone: (faces: number[]) => void; size?: number; side?: boolean }) {
   const [spin] = useState(() => sides.map((n) => newSpinner(n)))
   const [t0] = useState(() => performance.now())
   const [now, setNow] = useState(0)
@@ -228,11 +253,12 @@ function TapTray({ sides, onDone, size }: { sides: number[]; onDone: (faces: num
           return <DieFace key={i} die={n} shown={shown} size={size} cls={landed ? ' g-land' : ' g-spin'} label={landed ? `D${n}: ${shown}` : `D${n}: крутится`} />
         })}
       </Board>
-      <div className="g-tray-stamp">
-        {!done && <SealButton onPress={stop} label={sides.length > 1 ? `Заверить кость ${faces.length + 1} из ${sides.length}` : 'Заверить бросок'} />}
-        {!done && sides.length > 1 && <small>{faces.length + 1} из {sides.length}</small>}
-        {done && <span className="g-sealed">Заверено</span>}
-      </div>
+      <SealRow
+        side={side}
+        seal={done ? SEALED : <SealButton onPress={stop} label={sides.length > 1 ? `Заверить кость ${faces.length + 1} из ${sides.length}` : 'Заверить бросок'} />}
+        note={!done && sides.length > 1 ? `${faces.length + 1} из ${sides.length}` : undefined}
+        right={side ? tapHint(sides.length) : undefined}
+      />
     </>
   )
 }
@@ -241,12 +267,13 @@ function TapTray({ sides, onDone, size }: { sides: number[]; onDone: (faces: num
  * Лист броска (папка): прибит к низу экрана, не шире экрана; если не влезает по высоте — листается внутри папки, а не
  * весь слой (Август, 08.12: папка уезжала вниз и обрезалась справа — у слоя появлялись полосы прокрутки).
  */
-function RollSheet({ move, onClick, children }: { move?: boolean; onClick?: () => void; children: ReactNode }) {
+function RollSheet({ move, still, onClick, children }: { move?: boolean; still?: boolean; onClick?: () => void; children: ReactNode }) {
   // На фронте — полевой планшет вместо картонной папки.
   const front = useContext(TrayContext) !== 'нарды'
   return (
     <div className="g-overlay g-overlay-roll" onClick={onClick}>
-      <div className={'mk-roll g-roll' + (move ? ' g-move-panel' : '') + (front ? ' g-front-sheet' : '')}>
+      {/* still — итог броска касанием: та же папка, что была под печатью, — не въезжает снизу заново. */}
+      <div className={'mk-roll g-roll' + (move ? ' g-move-panel' : '') + (front ? ' g-front-sheet' : '') + (still ? ' g-still' : '')}>
         <div className="g-roll-body">{children}</div>
       </div>
     </div>
@@ -266,11 +293,13 @@ export function MovePanel({ ev, cell, onNext }: { ev: MoveEv; cell?: CellEv; onN
     return () => window.clearTimeout(t)
   }, [shown])
   const where = moveWhere(cell)
+  const to = <p className="g-move-to">{where ? `→ ${where}` : `${ev.value} ${ev.value === 1 ? 'шаг' : ev.value < 5 ? 'шага' : 'шагов'}`}</p>
   return (
-    <RollSheet move onClick={() => { if (shown) onNext() }}>
+    <RollSheet move still={!!ev.tap} onClick={() => { if (shown) onNext() }}>
       <p className="mk-roll-what">Ход · D{ev.die}</p>
-      {ev.tap ? <Board><Die die={ev.die} value={ev.value} size={84} /></Board> : <DiceTray dice={[{ die: ev.die, value: ev.value }]} onAll={() => setShown(true)} size={84} />}
-      {shown && <p className="g-move-to">{where ? `→ ${where}` : `${ev.value} ${ev.value === 1 ? 'шаг' : ev.value < 5 ? 'шага' : 'шагов'}`}</p>}
+      {ev.tap
+        ? <><Board><Die die={ev.die} value={ev.value} size={84} /></Board><SealRow side seal={SEALED} right={to} /></>
+        : <DiceTray dice={[{ die: ev.die, value: ev.value }]} onAll={() => setShown(true)} size={84} side right={to} />}
     </RollSheet>
   )
 }
@@ -331,19 +360,16 @@ export function RollPanel({ ev, onNext }: { ev: CheckEv; onNext: () => void }) {
   const dropped = ev.adv > 0 ? ev.dice.indexOf(Math.min(...ev.dice)) : ev.adv < 0 ? ev.dice.indexOf(Math.max(...ev.dice)) : -1
   const total = ev.kept + ev.value + ev.mod + ev.trump
   const [shown, setShown] = useState(!!ev.tap)
+  const verdict = <span className={'mk-stamp-ok big' + (ev.ok ? '' : ' g-fail')}>{ev.ok ? 'Успех' : 'Провал'}</span>
+  const next = <button className="mk-main" onClick={onNext}>Дальше</button>
   return (
-    <RollSheet>
+    <RollSheet still={!!ev.tap}>
       <RollHead look={look} stat={ev.stat} />
       <RollTable look={look} dice={ev.dice.length} kept={shown ? ev.kept : undefined} total={shown ? total : undefined} />
       {ev.adv !== 0 && <p className="g-small">{ADV_NOTE(ev.adv)}</p>}
-      {ev.tap ? <Board>{ev.dice.map((d, i) => <Die key={i} die={6} value={d} dim={i === dropped} />)}</Board>
-        : <DiceTray dice={ev.dice.map((d) => ({ die: 6, value: d }))} dropped={dropped} onAll={() => setShown(true)} />}
-      {shown && (
-        <div className="g-roll-out">
-          <span className={'mk-stamp-ok big' + (ev.ok ? '' : ' g-fail')}>{ev.ok ? 'Успех' : 'Провал'}</span>
-          <button className="mk-main" onClick={onNext}>Дальше</button>
-        </div>
-      )}
+      {ev.tap
+        ? <><Board>{ev.dice.map((d, i) => <Die key={i} die={6} value={d} dim={i === dropped} />)}</Board><SealRow seal={SEALED} left={verdict} right={next} /></>
+        : <DiceTray dice={ev.dice.map((d) => ({ die: 6, value: d }))} dropped={dropped} onAll={() => setShown(true)} left={verdict} right={next} />}
     </RollSheet>
   )
 }
@@ -357,7 +383,7 @@ export function RollAsk({ req, onAnswer }: { req: Request; onAnswer: (id: string
     return (
       <RollSheet move>
         <p className="mk-roll-what">Ход · D{r.dice[0]}</p>
-        <TapTray sides={r.dice} size={84} onDone={answer} />
+        <TapTray sides={r.dice} size={84} onDone={answer} side />
       </RollSheet>
     )
   }
@@ -368,7 +394,7 @@ export function RollAsk({ req, onAnswer }: { req: Request; onAnswer: (id: string
       <RollSheet move>
         <p className="mk-roll-what">{what ? where : 'Бросок'} · D{r.dice[0]}</p>
         <h2 className="g-roll-die-what">{capital(what ?? where ?? '')}</h2>
-        <TapTray sides={r.dice} size={84} onDone={answer} />
+        <TapTray sides={r.dice} size={84} onDone={answer} side />
       </RollSheet>
     )
   }

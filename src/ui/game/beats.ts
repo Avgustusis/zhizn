@@ -35,6 +35,8 @@ export interface BeatInput {
   acks: ReadonlySet<number>
   acts: readonly Act[]
   items: readonly Item[]
+  /** Чей бросок ждёт движок (вопрос «бросок»): окно его действия ещё не кончилось — сначала кость. */
+  waiting?: number
 }
 
 const hasP = (ev: LogEvent): ev is Extract<LogEvent, { p: number }> => 'p' in ev && typeof ev.p === 'number'
@@ -79,7 +81,10 @@ export function view(input: BeatInput): View {
   const from = Math.min(seen, log.length)
   const cardAt = log.findIndex((ev, i) => i >= from && ev.t === 'карта' && human(ev.p))
   const card = cardAt >= 0 ? { at: cardAt, end: blockEnd(log, cardAt), ev: log[cardAt] as CardEv } : undefined
-  const notice = notices({ ...input, seen: from }).find((n) => !card || n.at < card.at)
+  // Окно действия, которое ещё идёт (движок ждёт кость того же игрока, Рынок молодости — Август, 09.12), не открываем:
+  // иначе «Что вышло» показывало начало решения без исхода, а кость шла потом, сама по себе.
+  const open = (n: Notice) => input.waiting === n.who && n.end >= log.length
+  const notice = notices({ ...input, seen: from }).find((n) => (!card || n.at < card.at) && !open(n))
   // Бросок — до конца ближайшего окна или такта карты; позже — своя очередь.
   const limit = notice ? notice.end : card ? card.end : log.length
   const rollAt = log.findIndex((ev, i) => i >= from && i < limit && ev.t === 'проверка' && !ev.auto && human(ev.p) && !acks.has(i))

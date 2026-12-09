@@ -221,7 +221,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   }
   const humans = s.players.filter((p) => human(e, p.seat))
   const reqPlayer = req && human(e, req.player) ? s.players[req.player] : undefined
-  const v = view({ log: s.log, seen, human: (seat) => human(e, seat), acks, acts, items: content.items })
+  const v = view({ log: s.log, seen, human: (seat) => human(e, seat), acks, acts, items: content.items, ...(req?.type === 'бросок' ? { waiting: req.player } : {}) })
   // Пока на столе лист игрока — его дело, а не того, кого движок уже спрашивает дальше.
   const table = onTable(v)
   const me = (table !== undefined && human(e, table) ? s.players[table] : undefined) ?? reqPlayer ?? (human(e, s.current) ? s.players[s.current] : undefined) ?? humans[0] ?? s.players[0]
