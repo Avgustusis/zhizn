@@ -87,6 +87,8 @@ export function parseLetter(md: string): Chapter[] {
     if (line.startsWith('## ')) { flush(); ch = { part, title: line.slice(3).trim(), blocks: [] }; out.push(ch); continue }
     if (!ch) continue
     if (!line.trim()) { flush(); continue }
+    // «[место для фото · …]», «[место под правила · …]» — снимка или текста ещё нет: в игре строка не показывается.
+    if (/^\[место (для|под) [^\]]*\]$/.test(line.trim())) { flush(); continue }
     const cap = wholeIll(line)
     if (cap) { flush(); add({ t: 'img', ...figure(cap) }); continue }
     if (line.startsWith('>')) {
