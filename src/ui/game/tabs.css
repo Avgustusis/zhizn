@@ -226,3 +226,92 @@
 .g-mrz-script.vertical p + p { margin-top: 0; }
 .g-mrz-script.vertical .g-mrz-digits, .g-mrz-script.vertical .g-mrz-fill { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 0; line-height: 1; }
 .g-mrz-script.vertical .g-mrz-fill.rest { flex: 1 1 0; min-height: 0; }
+
+/* ── Этап 7б: «Вестник Академии» в шкафу Бюро ─────────────────────────── */
+.g-vs { --acc: #4E6B4A; font: 15px/1.48 var(--serif); padding-top: 8px; }
+.g-vs-page { background: #F6F2E8; border: 1px solid #D3C9B4; box-shadow: 0 1px 3px rgba(0,0,0,.12); padding: 14px 14px 10px; margin-top: 10px; }
+.g-vs-rub { font: 600 10px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--acc); margin: 0 0 6px; }
+.g-vs-tt { font: 700 22px/1.2 var(--serif); margin: 0 0 8px; }
+.g-vs-tt small { display: block; font: italic 400 15px/1.3 var(--serif); color: #4a463e; margin-top: 2px; }
+.g-vs-lead { font: italic 15.5px/1.42 var(--serif); margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid #C9BFA8; }
+.g-vs-h { font: 600 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--acc); margin: 14px 0 4px; }
+.g-vs-page p { margin: 0 0 9px; }
+.g-vs-ed > p:first-of-type::first-letter { float: left; font: 700 40px/.9 var(--serif); margin: 3px 6px 0 0; }
+.g-vs-sig { text-align: right; font-style: italic; color: #4a463e; }
+.g-vs-ul { list-style: none; padding: 0; margin: 0 0 10px; font: 11px/1.6 var(--mono); color: #4a463e; }
+.g-vs-ol { margin: 0 0 10px; padding-left: 20px; }
+.g-vs-ol li { margin-bottom: 6px; }
+.g-vs-ol li::marker { font: 600 11px var(--mono); color: var(--acc); }
+.g-vs-homes { list-style: none; padding: 0; margin: 0 0 10px; }
+.g-vs-homes li { margin-bottom: 6px; }
+.g-vs-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+.g-vs-dot.ring { border: 1.2px solid var(--ink); box-sizing: border-box; }
+.g-vs-end { text-align: center; font-size: 18px; color: var(--acc); margin: 4px 0 0 !important; }
+.g-vs-fig { margin: 10px 0 12px; }
+.g-vs-fig a { display: block; }
+.g-vs-fig img { display: block; width: 100%; height: auto; }
+.g-vs-fig.engraving img, .g-vs-fig.cover img, .g-vs-fig.map img { border: .6px solid #8a857a; box-sizing: border-box; }
+.g-vs-fig.engraving { max-width: 300px; margin-left: auto; margin-right: auto; }
+.g-vs-fig figcaption { font: 600 9.5px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: #6a6a72; text-align: center; margin-top: 6px; }
+.g-vs-script { margin: 10px 0; }
+.g-vs-script a { display: block; background: #FBF8F1; border: 1px solid #D3C9B4; padding: 8px; }
+.g-vs-script img { display: block; width: 100%; height: auto; }
+.g-vs-script figcaption { font: 10px var(--mono); color: #6a6a72; text-align: center; margin-top: 4px; }
+.g-vs-hint { font: 13px/1.4 var(--serif); color: #4a463e; }
+.g-vs-cover { background: #F6F2E8; border: 1px solid #D3C9B4; box-shadow: 0 1px 3px rgba(0,0,0,.12); padding: 12px 14px; margin-top: 10px; text-align: center; }
+.g-vs-mast-top { display: flex; justify-content: space-between; gap: 8px; font: 8px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #4a463e; margin: 0; text-align: left; }
+.g-vs-mast { border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); margin: 6px 0 0; padding: 8px 0 6px; font: 400 clamp(15px, 5.2vw, 28px)/1.1 var(--serif); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.g-vs-cover-tt { font: 700 clamp(22px, 7vw, 30px)/1.15 var(--serif); margin: 14px 0 4px; }
+.g-vs-cover-sub { font: italic 14px/1.35 var(--serif); color: #4a463e; margin: 0 0 6px; }
+.g-vs-cover .g-vs-fig { max-width: 340px; margin: 10px auto 14px; }
+.g-vs-cover .g-vs-rub { text-align: left; color: #4E6B4A; border-top: .6px solid #8a857a; padding-top: 8px; }
+.g-vs-toc { list-style: none; padding: 0; margin: 0; text-align: left; }
+.g-vs-toc li { border-bottom: 1px dotted #B5AB96; }
+.g-vs-toc button { font: 15px/1.3 var(--serif); padding: 9px 2px; border: none; background: transparent; color: var(--ink); cursor: pointer; text-align: left; }
+.g-vs-toc-c { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.g-vs-toc-c span { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.g-vs-toc-c span button { font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .04em; padding: 5px 6px; border: 1px solid #B5AB96; border-radius: 2px; }
+
+/* ── Этап 7б: папка «Карты» ─────────────────────────────────────────────── */
+.g-mp { padding-top: 8px; }
+.g-mp-tabs { display: flex; gap: 0; border-bottom: 1.5px solid var(--ink); margin-bottom: 10px; overflow-x: auto; }
+.g-mp-tabs button { flex: 1 1 auto; font: 600 10.5px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .03em; padding: 8px 6px 6px; border: 1.5px solid #B5AB96; border-bottom: none; border-radius: 5px 5px 0 0; background: #E2D9C3; color: var(--ink); cursor: pointer; margin-right: -1px; }
+.g-mp-tabs button.on { background: #F6F2E8; border-color: var(--ink); position: relative; top: 1.5px; }
+.g-mp-title { font: 700 21px/1.2 var(--serif); margin: 4px 0 8px; }
+.g-mp-title small { display: block; font: italic 400 13.5px/1.3 var(--serif); color: #4a463e; margin-top: 2px; }
+.g-mp-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.g-mp-tools button, .g-mp-tools a { font: 600 11px var(--mono); border: 1.5px solid var(--ink); background: transparent; border-radius: 3px; padding: 6px 9px; color: var(--ink); cursor: pointer; text-decoration: none; }
+.g-mp-tools a { margin-left: auto; }
+.g-mp-frame { overflow: auto; border: 1px solid #8a857a; background: #EDE6D4; -webkit-overflow-scrolling: touch; }
+.g-mp-sheet { position: relative; width: 100%; }
+.g-mp-frame.big .g-mp-sheet { width: 1120px; }
+.g-mp-sheet img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.g-mp-pin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; }
+.g-mp-frame.big .g-mp-pin { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.g-mp-pin:hover, .g-mp-pin:focus-visible { box-shadow: 0 0 0 2px rgba(168, 50, 43, .55); outline: none; }
+.g-mp-pin.on { box-shadow: 0 0 0 3px var(--red), 0 0 0 6px rgba(168, 50, 43, .25); }
+.g-mp-hint { font: italic 13.5px/1.4 var(--serif); color: #4a463e; margin: 8px 0; }
+.g-mp-note { margin: 10px 0; padding: 10px 12px; background: #FBF8F1; border: 1px solid #D3C9B4; border-left: 5px solid; font: 14.5px/1.45 var(--serif); scroll-margin: 70px; }
+.g-mp-note h4 { font: 700 18px/1.2 var(--serif); margin: 0 0 2px; }
+.g-mp-kind { font: 600 10px/1.4 var(--mono) !important; text-transform: uppercase; letter-spacing: .08em; color: #6B655C; margin: 0 0 6px !important; }
+.g-mp-note p { margin: 0 0 8px; }
+.g-mp-note dl { margin: 0; }
+.g-mp-note dl div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 4px 0; border-top: 1px dotted #C9BFA8; }
+.g-mp-note dt { font: 600 9.5px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #6B655C; }
+.g-mp-note dd { margin: 0; font-size: 14px; }
+.g-mp-legend { display: block; width: 100%; max-width: 420px; margin: 10px auto; border: 1px solid #D3C9B4; }
+.g-mp-list section { margin: 10px 0; }
+.g-mp-list h5 { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 5px; padding-left: 7px; border-left: 5px solid; }
+.g-mp-list p { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.g-mp-list button { font: 13.5px/1.2 var(--serif); padding: 5px 8px; border: 1px solid #B5AB96; border-radius: 3px; background: #FBF8F1; color: var(--ink); cursor: pointer; text-align: left; }
+.g-mp-list button small { display: block; font: 9.5px var(--mono); color: #6B655C; }
+.g-mp-list button.on { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+
+/* ── Этап 7б: гравюра культуры в «Паспорте» ───────────────────────────── */
+.g-pp-engr { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; margin: 10px 0 4px; }
+.g-pp-engr figure { margin: 0; width: 118px; }
+.g-pp-engr img { display: block; width: 118px; height: 177px; object-fit: cover; border: .6px solid #8a857a; background: #fff; }
+.g-pp-engr figcaption { font: 9.5px/1.3 var(--mono); color: #6B655C; margin-top: 3px; }
+.g-pp-engr p { flex: 1 1 140px; margin: 0; font: italic 12.5px/1.4 var(--serif); color: #4a463e; align-self: center; }
+/* Шесть полок на узком экране — сеткой 3 × 2, а не строкой «5 + 1». */
+@media (max-width: 560px) { .g-bu-shelves { display: grid; grid-template-columns: repeat(3, 1fr); } }

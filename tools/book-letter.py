@@ -5,6 +5,9 @@ project/Book00.dc.html … Book33.dc.html (с 10a, 10b, 15a, 17a). Листы с
 
     python3 -I tools/book-letter.py <папка с листами> > reference/lore/letter_ru.md
 
+Выгрузку HTML («<…> - Книга правил.html») сначала распаковывает tools/unbundle.py в ту же разметку листов. У картинок
+выгрузки вместо имён файлов uuid: код иллюстрации берётся по подписи из прежнего снимка, новые подписи — из NEW.
+
 Выход — та же разметка, что у выгрузки Claude Docs, которую читает src/ui/game/letter.ts: «# часть», «## глава»,
 абзацы, списки, цитаты под грифом «> …», таблицы, «[илл. КОД — подпись]», «*[На полях, от руки:] …*».
 
@@ -26,6 +29,35 @@ CULTURES = ['Карвенцы', 'Олейцы', 'Сарды', 'Веллийцы'
 COUNCIL = 'войти в Совет можно начиная с кресла Инспектора переписи'
 AZBUKA = 'Семь культур — это семь письменностей'
 VOID = {'img', 'br', 'hr', 'input', 'meta', 'link', 'source'}
+SNAPSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'reference', 'lore', 'letter_ru.md')
+# Иллюстрации, которых не было в прежнем снимке: подпись → код в public/art/lore.
+NEW = {'рынок в Кхараде': 'L09'}
+UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+
+
+def known_codes():
+    """Подпись → код по прежнему снимку (картинка без подписи — по порядку)."""
+    caps, bare = dict(NEW), []
+    if os.path.exists(SNAPSHOT):
+        for code, cap in re.findall(r'&#91;илл\. ([A-Z][A-Za-z0-9_]*)(?: — ([^\n]*?))?\\\]', open(SNAPSHOT, encoding='utf-8').read()):
+            cap = cap.split(' · экран: ')[0].replace('\\[', '[').replace('\\]', ']')
+            if cap: caps.setdefault(cap, code)
+            else: bare.append(code)
+    return caps, bare
+
+
+CAPS, BARE = known_codes()
+
+
+def code_of(src, cap=''):
+    code = os.path.splitext(os.path.basename(src))[0]
+    if not UUID.match(code): return code
+    key = cap.split(' · экран: ')[0]
+    if key: 
+        if key not in CAPS: sys.exit('новая иллюстрация «%s»: добавь её код в NEW' % key)
+        return CAPS[key]
+    if not BARE: sys.exit('картинка без подписи, кода для неё нет')
+    return BARE.pop(0)
 
 
 def pages(folder, prefix='Book'):
@@ -107,8 +139,8 @@ def figure(n):
     for i, ph in enumerate(phs):
         img = ph.first(lambda x: x.tag == 'img')
         if img is None: continue
-        code = os.path.splitext(os.path.basename(img.attrs['src']))[0]
         cap = caps[i] if i < len(caps) else (caps[-1] if caps else '')
+        code = code_of(img.attrs['src'], cap)
         osd = ph.first(lambda x: 'osd' in x.cls)
         if osd is not None: cap += ' · экран: ' + clean(text(osd, ' / '))
         out.append(ill(code, cap))
@@ -180,7 +212,7 @@ def convert(folder):
         bd = t.root.first(lambda x: 'bd' in x.cls)
         if bd is None:
             img = t.root.first(lambda x: x.tag == 'img')
-            if img is not None: cover = ill(os.path.splitext(os.path.basename(img.attrs['src']))[0])
+            if img is not None: cover = ill(code_of(img.attrs['src']))
             continue
         for kind, lines in blocks(bd):
             if kind == 'part': out += ['# ' + lines[0], '']

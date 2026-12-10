@@ -11,6 +11,7 @@
  * - Дефис не пишут («Азбука»): «очки-щели» — два слова.
  */
 import type { Culture } from '../../engine/types.ts'
+import { CULTURES } from '../../data/schema.ts'
 import { drawing, lettersOf, VERTICAL, write, type Scripts, type Written } from './script.ts'
 
 export type BlockKind = 'название' | 'подзаголовок' | 'вводка' | 'раздел' | 'абзац'
@@ -22,7 +23,8 @@ export const wordsOf = (text: string): string[] => text.split(/[\s\-‐–—]+/
 
 /**
  * Статьи из снимка «Вестника» (reference/lore/vestnik_ru.md): «## культура» — название, «### …» — подзаголовок,
- * «> …» — вводка, «#### …» — раздел, остальное — абзацы.
+ * «> …» — вводка, «#### …» — раздел, остальное — абзацы. Другие страницы журнала («## От редакции», «## Таблица I · …»)
+ * статьями не считаются.
  */
 export function parseArticles(md: string): Article[] {
   const out: Article[] = []
@@ -31,7 +33,11 @@ export function parseArticles(md: string): Article[] {
     const line = raw.trim()
     if (!line) continue
     const h = /^(#{2,4}) (.+)$/.exec(line)
-    if (h && h[1] === '##') { cur = { culture: h[2] as Culture, blocks: [{ kind: 'название', text: h[2] }] }; out.push(cur); continue }
+    if (h && h[1] === '##') {
+      cur = (CULTURES as readonly string[]).includes(h[2]) ? { culture: h[2] as Culture, blocks: [{ kind: 'название', text: h[2] }] } : undefined
+      if (cur) out.push(cur)
+      continue
+    }
     if (!cur) continue
     if (h) cur.blocks.push({ kind: h[1] === '###' ? 'подзаголовок' : 'раздел', text: h[2] })
     else if (line.startsWith('> ')) cur.blocks.push({ kind: 'вводка', text: line.slice(2) })

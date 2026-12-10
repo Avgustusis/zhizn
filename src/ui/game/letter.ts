@@ -19,12 +19,12 @@ export type Block =
 export interface Chapter { part: string; title: string; blocks: Block[] }
 
 /**
- * Иллюстрации книги, которые есть в public/art: лорбук (L…), карты и пособия (B251, B311, S2, AZ0_ru, AZS_ru), кадр с фронта
+ * Иллюстрации книги, которые есть в public/art: лорбук (L…; L09 — рынок в Кхараде, фото 10.12), карты и пособия (B251, B311, S2, AZ0_ru, AZS_ru), кадр с фронта
  * V08, плакат больницы с рынка (M01), расы (R01–R07). «Вестник Академии» (VA_ru) заменён портретами рас, агитплакат со
  * сменой портрета (A07) Август в игру не взял (06.12).
  */
 const ART: Record<string, string> = {
-  ...Object.fromEntries(['L01', 'L02', 'L03', 'L05', 'L06', 'L07', 'L08', 'V08', 'B251', 'B311', 'S2', 'AZ0_ru', 'AZS_ru'].map((c) => [c, `lore/${c}`])),
+  ...Object.fromEntries(['L01', 'L02', 'L03', 'L05', 'L06', 'L07', 'L08', 'L09', 'V08', 'B251', 'B311', 'S2', 'AZ0_ru', 'AZS_ru'].map((c) => [c, `lore/${c}`])),
   ...Object.fromEntries(['R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07'].map((c) => [c, `races/${c}`])),
   M01: 'market/M01',
 }

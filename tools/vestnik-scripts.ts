@@ -11,14 +11,12 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { Scripts } from '../src/ui/game/script.ts'
 import { fitUnit, pageSvg, parseArticles, typeset, wordsOf, type Article, type Layout } from '../src/ui/game/typeset.ts'
+// Цвет культуры — как на страницах журнала (--acc); «письмом сардов».
+import { ACCENT, GEN, INK } from '../src/ui/game/vestnik.ts'
 
 const out = process.argv[2]
 if (!out) { console.error('укажи папку вывода'); process.exit(1) }
 const W = 518, H = 660
-const INK = '#22211f'
-/** Цвет культуры — как на страницах журнала (--acc). */
-const ACCENT: Record<string, string> = { 'Сарды': '#2E93AE', 'Эшвины': '#8A6418', 'Карвенцы': '#7B5EA7', 'Олейцы': '#2F6FA8', 'Тамирцы': '#34497A', 'Хаддры': '#C25A1E', 'Веллийцы': '#B0306A' }
-const GEN: Record<string, string> = { 'Сарды': 'сардов', 'Эшвины': 'эшвинов', 'Карвенцы': 'карвенцев', 'Олейцы': 'олейцев', 'Тамирцы': 'тамирцев', 'Хаддры': 'хаддров', 'Веллийцы': 'веллийцев' }
 
 const scripts = JSON.parse(readFileSync('src/data/scripts.json', 'utf8')) as Scripts
 const md = readFileSync('reference/lore/vestnik_ru.md', 'utf8')

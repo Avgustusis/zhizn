@@ -1,6 +1,7 @@
 /**
  * Вкладка «Паспорт» (этап 5в-3): положение в стране, гражданство, культура и аккультурация, натурализация и легализация,
- * отметки о пересечении границы. Вид — паспортная книжка: страница данных, культура, гражданство, визы.
+ * отметки о пересечении границы. Вид — паспортная книжка: страница данных, культура, гражданство, визы. На странице
+ * культуры — гравюра её костюма из таблиц «Вестника Академии» (Август, 10.12; у олейцев две: озёрные и речные).
  */
 import { CULTURE_AXES } from '../../data/schema.ts'
 import type { Engine } from '../../engine/engine.ts'
@@ -13,6 +14,8 @@ import { Seal } from './Paper.tsx'
 import { mrzLine, passportOf, type Passport as Data } from './world.ts'
 import { ScriptMrz } from './Mrz.tsx'
 import { passportCulture, VERTICAL } from './script.ts'
+import { ENGRAVINGS } from './vestnik.ts'
+import type { Culture } from '../../engine/types.ts'
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
@@ -36,6 +39,23 @@ function AxisRow({ axis, own, host }: { axis: readonly [string, string]; own: nu
 const Boxes = ({ n, of }: { n: number; of: number }) => <span className="g-pp-boxes">{Array.from({ length: of }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}</span>
 const Tick = ({ ok }: { ok: boolean }) => <b className={ok ? 'g-pp-ok' : 'g-pp-no'}>{ok ? '✓' : '·'}</b>
 
+/** Костюм культуры — гравюры таблиц «Вестника» (полностью — на полке «Вестник» в Бюро). */
+function Engravings({ cultures }: { cultures: Culture[] }) {
+  const list = cultures.flatMap((c) => (ENGRAVINGS[c] ?? []).map((e) => ({ ...e, c })))
+  if (!list.length) return null
+  return (
+    <div className="g-pp-engr">
+      {list.map((e) => (
+        <figure key={e.img}>
+          <a href={artUrl(e.img)} target="_blank" rel="noopener"><img src={artUrl(e.img)} alt={`${e.c}: гравюра`} loading="lazy" /></a>
+          <figcaption>{e.c} · {e.label}</figcaption>
+        </figure>
+      ))}
+      <p>Гравюра из «Вестника Академии»: костюм культуры. Статья и семейный снимок — в Бюро, полка «Вестник».</p>
+    </div>
+  )
+}
+
 function CulturePage({ p, d, here }: { p: Player; d: Data; here: string }) {
   const c = d.culture
   return (
@@ -51,6 +71,7 @@ function CulturePage({ p, d, here }: { p: Player; d: Data; here: string }) {
           <dt>Дистанция</dt><dd>{c.distance}{d.home ? '' : c.penalty ? ` · штраф при въезде ${signed(c.penalty)} псих.` : ' · без штрафа'}</dd>
         </dl>
       </div>
+      <Engravings cultures={[c.native, c.adopted].filter((x): x is Culture => !!x)} />
       <p className="g-pp-legend"><b className="own" /> {p.ownProfile ? 'личная культура' : c.native} <b className="host" /> {c.hostCulture}</p>
       <div className="g-pp-axes">{CULTURE_AXES.map((axis, i) => <AxisRow key={axis[0]} axis={axis} own={c.own[i] ?? 0} host={c.host[i] ?? 0} />)}</div>
       {d.acc ? (

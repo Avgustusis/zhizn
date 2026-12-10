@@ -243,4 +243,11 @@ describe('Бюро (5в-3): «Письмо Предшественника»', ()
     expect(chapters.some((c) => JSON.stringify(c.blocks).includes('место для фото'))).toBe(false)
     expect(chapters.some((c) => JSON.stringify(c.blocks).includes('место под правила'))).toBe(false)
   })
+
+  it('выгрузка 10.12 (архив «ЖИЗНЬ»): в письме 3 — фото рынка в Кхараде на месте заглушки', () => {
+    expect(illustration('L09 — рынок в Кхараде')).toBe('lore/L09')
+    const market = chapters[3].blocks.find((b) => b.t === 'img' && b.img === 'lore/L09')
+    expect(market).toMatchObject({ caption: 'рынок в Кхараде' })
+    expect(existsSync('public/art/lore/L09.webp')).toBe(true)
+  })
 })
