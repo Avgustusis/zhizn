@@ -167,8 +167,8 @@ export function* enterSegment(g: G, p: Player): Flow {
   if (seg === 'Зрелость' && p.cls === 'Армия' && has(g, p, 'Присяга') && (p.stazh >= 5 || has(g, p, 'Старый офицер')) && !has(g, p, 'Офицерское звание') && g.s.config.scenario !== 'война') {
     const stat = p.stats['Интеллект'] >= p.stats['Харизма'] ? 'Интеллект' as const : 'Харизма' as const
     const adv = p.predisp === stat ? 1 : 0
-    // Козырь к аттестации — #работа, #карьера («Рекомендательное письмо», «Кадровик»), 13.12.
-    const ok = yield* ruleCheck(g, p, { stat, dc: 12, value: p.stats[stat], adv, what: 'аттестация', tags: ['#работа', '#карьера'] }, ctx)
+    // Козырь к аттестации — #работа, #карьера, #армия («Рекомендательное письмо», «Кадровик»; #армия — соавтор, 13.12).
+    const ok = yield* ruleCheck(g, p, { stat, dc: 12, value: p.stats[stat], adv, what: 'аттестация', tags: ['#работа', '#карьера', '#армия'] }, ctx)
     if (ok) yield* gainItem(g, p, 'Офицерское звание')
   }
   if (t.segments.beautyLoss.includes(seg)) addParam(g, p, 'Красота', -1, ctx)

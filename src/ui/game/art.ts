@@ -144,6 +144,27 @@ export const DECK_TECHNIQUE: Record<string, string> = {
 }
 export const deckBase = (deck: string): string => deck.split('.')[0]
 
+/**
+ * Заглушки картинок карт событий (Август и соавтор, 13.12; только цифровая версия): 25 общих сцен, по пять на технику —
+ * ZF фото, ZP плакат, ZG гравюра, ZD документ, ZK кадр с кассеты (public/art/stubs, обрезаны до 2 : 1). Каждой колоде —
+ * подходящие сцены; карта берёт свою по номеру id, поэтому у одной карты картинка всегда одна и та же.
+ */
+const STUBS: Record<string, string[]> = {
+  'возраст': ['ZF1', 'ZF2', 'ZF4', 'ZF5'], 'отношения': ['ZF1', 'ZF2', 'ZF4', 'ZF5'], 'фронт': ['ZF3', 'ZF5'],
+  'класс': ['ZP1', 'ZP3'], 'класс.юность': ['ZP1', 'ZP2', 'ZP3'], 'страна': ['ZP2', 'ZP4'], 'смута': ['ZP5', 'ZP4'],
+  'культура': ['ZG1', 'ZG2', 'ZG3', 'ZG5'], 'судьба': ['ZG4', 'ZG3'],
+  'тюрьма': ['ZD3', 'ZD1'], 'психбольница': ['ZD2', 'ZD1'], 'кабала': ['ZD4'], 'развилка': ['ZD5', 'ZD1', 'ZD2'],
+  'мир': ['ZK1', 'ZK2', 'ZK3', 'ZK4', 'ZK5'],
+}
+/** Заглушка карты: колода (у «Класса семьи» — свои сцены) и id карты → путь в public/art. */
+export function stubFor(deck: string, id: string): string | undefined {
+  const pool = STUBS[deck.startsWith('класс.юность') ? 'класс.юность' : deckBase(deck)]
+  if (!pool) return undefined
+  let h = 0
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return `stubs/${pool[h % pool.length]}`
+}
+
 /** Геральдические цвета стран («Стиль и сеттинг», «Страны»). */
 export const COUNTRY_COLORS: Record<string, string> = {
   'Аурелион': '#C9A13B', 'Кхарадон': '#7D8791', 'Горн': '#C2562B', 'Рассветный Берег': '#3C8C8F', 'Звёздный Пепел': '#3E3557',

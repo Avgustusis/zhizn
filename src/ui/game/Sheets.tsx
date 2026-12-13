@@ -11,7 +11,7 @@ import { SrcLayout } from '../Card.tsx'
 import { describe } from '../log.ts'
 import { Rich } from '../Rich.tsx'
 import { capital, compactLines, glyphText, noteBeyondLabel, optionWords, traceChannel } from '../text.ts'
-import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, placeTitle, youthArt } from './art.ts'
+import { artUrl, countryColor, DECK_COLORS, DECK_NAMES, DECK_TECHNIQUE, deckBase, itemLook, placeArt, placeTitle, stubFor, youthArt } from './art.ts'
 import { useChoice } from './choice.ts'
 import { sealRing, TrayContext, type Tray } from './tray.ts'
 import { buildingArt, meetingOf, noteWithoutCost } from './city.ts'
@@ -501,6 +501,7 @@ export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom, tr
   const results = s.log.slice(shown.at + 1, Math.min(shown.end, hideFrom ?? Number.POSITIVE_INFINITY)).filter((ev) => ('p' in ev ? ev.p === shown.ev.p : worldy))
   const channel = traceChannel(card.trace, s.players[shown.ev.p]?.cls, content.tables.social.channels)
   const technique = DECK_TECHNIQUE[base] ?? 'документ'
+  const stub = stubFor(shown.ev.deck, card.id)
   const before = !trumps ? [] : choice && !choice.options.some((o) => !o.off && o.check) ? [] : trumps.before
   return (
     <>
@@ -510,7 +511,9 @@ export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom, tr
       <div className="mk-card-band"><span>{band}</span><span>{KIND[card.kind] ?? ''}</span></div>
       {move?.n !== undefined && <p className="g-card-cell">{move.seg}, клетка {move.n} · {move.type}</p>}
       <h2>{card.title}{card.miracle ? ' ✨' : ''}</h2>
-      <div className={`mk-art g-art g-art-${technique.split(' ')[0]}`}><span>Иллюстрация · {technique}</span></div>
+      {stub
+        ? <div className="mk-art g-art g-art-img"><img src={artUrl(stub)} alt="" /></div>
+        : <div className={`mk-art g-art g-art-${technique.split(' ')[0]}`}><span>Иллюстрация · {technique}</span></div>}
       {card.text && <p className="mk-card-text">{card.text}</p>}
       {head && <div className="mk-card-rule"><SrcLayout src={head} channel={channel} /></div>}
       {/* Какие козыри подходят к этой карте — видно сразу, гадать не надо (Август, 08.12). Козырь к проверке — только если
