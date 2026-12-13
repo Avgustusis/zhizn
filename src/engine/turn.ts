@@ -4,7 +4,7 @@ import { SEGMENTS, type Card } from '../data/schema.ts'
 import { ask, checkDice, countryOf, emit, rnd, say, segName, tapped, tapRoll, type Flow, type G } from './core.ts'
 import { charLean, cond, cultureLean, has, newCtx, type Ctx } from './cond.ts'
 import { addParam, count, death, enterInst, fire, gainItem, itemsPerSeg, leaveInst, rollDie, runDue, visit, removeHeld, setClass } from './change.ts'
-import { spend, strongIn } from './checks.ts'
+import { ruleCheck, spend, strongIn } from './checks.ts'
 import { run } from './exec.ts'
 import { happinessOf, markEntry, meaningAtEntry, meaningOf, settle } from './meaning.ts'
 import { rollFashion } from './setup.ts'
@@ -18,6 +18,7 @@ import { afterCardPoles, disasterMiss, familismCohesion, familismPrice } from '.
 import { enemyReminds } from './search.ts'
 import { anytimePlays, cancelWarCard, peekTop, playMenu, saveFromBondage, travelDiscount } from './tricks.ts'
 import type { Action, Player } from './types.ts'
+import { moveDieOf } from './pace.ts'
 
 const cellsOf = (g: G, seg: number): BoardCell[] => g.c.board.segments[seg].cells
 export const cellOf = (g: G, p: Player): BoardCell => cellsOf(g, p.seg)[p.cell]
@@ -166,9 +167,8 @@ export function* enterSegment(g: G, p: Player): Flow {
   if (seg === 'Зрелость' && p.cls === 'Армия' && has(g, p, 'Присяга') && (p.stazh >= 5 || has(g, p, 'Старый офицер')) && !has(g, p, 'Офицерское звание') && g.s.config.scenario !== 'война') {
     const stat = p.stats['Интеллект'] >= p.stats['Харизма'] ? 'Интеллект' as const : 'Харизма' as const
     const adv = p.predisp === stat ? 1 : 0
-    const roll = yield* checkDice(g, p, adv, { stat, dc: 12, value: p.stats[stat], what: 'аттестация' })
-    const ok = roll.sum + p.stats[stat] >= 12
-    emit(g, { t: 'проверка', p: p.seat, stat, dice: roll.dice, kept: roll.sum, value: p.stats[stat], mod: 0, trump: 0, dc: 12, ok, adv, what: 'аттестация', ...tapped(roll) })
+    // Козырь к аттестации — #работа, #карьера («Рекомендательное письмо», «Кадровик»), 13.12.
+    const ok = yield* ruleCheck(g, p, { stat, dc: 12, value: p.stats[stat], adv, what: 'аттестация', tags: ['#работа', '#карьера'] }, ctx)
     if (ok) yield* gainItem(g, p, 'Офицерское звание')
   }
   if (t.segments.beautyLoss.includes(seg)) addParam(g, p, 'Красота', -1, ctx)
@@ -520,9 +520,10 @@ export function* playerTurn(g: G, p: Player): Flow {
       quietHouse(g, p)
     } else {
       // Кубик хода: у человека в партии «кости касанием» — сам (Август, 06.12).
-      const r = yield* tapRoll(g, p, { kind: 'ход', dice: [t.moveDie] })
+      const die = moveDieOf(t, g.s.config)
+      const r = yield* tapRoll(g, p, { kind: 'ход', dice: [die] })
       const steps = r.dice[0]
-      emit(g, { t: 'бросок', p: p.seat, die: t.moveDie, value: steps, why: 'ход', ...tapped(r) })
+      emit(g, { t: 'бросок', p: p.seat, die, value: steps, why: 'ход', ...tapped(r) })
       const wasInst = !!p.inst
       const cell = yield* move(g, p, steps)
       if (p.alive && !p.finished) {

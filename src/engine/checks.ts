@@ -195,23 +195,10 @@ export function* runCheck(g: G, p: Player, check: Check, ctx: Ctx, askStat = fal
   let trump = 0
   let risky: Held | undefined
   if (!auto) {
-    const plays = playable(g, p, ctx.tags)
-    if (plays.length) {
-      const now = Math.round(chance(best.dc - value - mod, best.a) * 100)
-      const id = yield* ask(g, p, 'козырь', `Проверка: ${stat} ${best.dc}, шанс ${now}%. Сыграть козырь?`, [
-        ...plays.map((x) => ({ id: `${x.h.uid}:${x.i}`, label: `«${x.h.name}»: ${x.auto ? 'автоуспех' : `+${x.add}`}` })),
-        { id: 'нет', label: 'без козыря' },
-      ], { card: ctx.card, force: true })
-      const used = plays.find((x) => `${x.h.uid}:${x.i}` === id)
-      if (used) {
-        if (used.auto) auto = true
-        else trump = used.add
-        if (kindOf(g, used.h) === 'антикозырь') { risky = used.h; count(p, 'антикозырь сыгран') }
-        spend(g, p, used.h)
-        // «Взрывчатка»: d6 1 — рвануло не там, −3 физ.
-        if (used.h.name === 'Взрывчатка' && rollDie(g, p, 6, '«Взрывчатка»: на 1 рвануло не там') === 1) { say(g, p, 'рвануло не там'); addParam(g, p, 'физ', -3, newCtx('правило')) }
-      }
-    }
+    const t = yield* offerTrump(g, p, ctx.tags, { stat, dc: best.dc, value, mod, adv: best.a }, ctx.card)
+    trump = t.add
+    auto = t.auto
+    risky = t.risky
   }
 
   // Цинизм: взятка вместо броска в проверке #бюрократия или #закон (решено 19.11): −2 возм. (сильно −1), d6 2–6 — автоуспех,
@@ -242,14 +229,60 @@ export function* runCheck(g: G, p: Player, check: Check, ctx: Ctx, askStat = fal
   // Поправки «до следующей проверки» сгорают.
   p.mods = p.mods.filter((m) => !(m.until === 'проверка' && modApplies(g, m, ctx)))
   // Антикозырь: сила сработала, катастрофа на d6 1–2 идёт сверху.
-  if (risky) {
-    const item = g.items.get(risky.name)
-    if (rollDie(g, p, 6, `риск «${risky.name}»`) <= 2 && item?.risk) yield* run(g, p, item.risk, { ...ctx, source: 'правило' })
-  }
+  yield* riskAfter(g, p, risky, ctx)
   return ok
 }
 
 const net = (adv: boolean, dis: boolean): number => (adv && !dis ? 1 : dis && !adv ? -1 : 0)
+
+/** Козырь до броска: что сыграно — прибавка, автоуспех или антикозырь (его катастрофа — после броска, riskAfter). */
+export interface TrumpPlayed { add: number; auto: boolean; risky?: Held }
+
+/**
+ * Вопрос «сыграть козырь?» перед проверкой: козыри, антикозыри и расходные вещи с подходящей меткой (или «к любой
+ * проверке»). Общий для проверок карт и проверок по правилам — бегство, граница, диплом, натурализация, легализация,
+ * трибунал и прочие (Август, 13.12: «иногда не везде есть возможность применить козырь»).
+ */
+export function* offerTrump(g: G, p: Player, tags: Tag[], at: { stat: Stat; dc: number; value: number; mod: number; adv: number }, card?: string): Flow<TrumpPlayed> {
+  const plays = playable(g, p, tags)
+  if (!plays.length) return { add: 0, auto: false }
+  const now = Math.round(chance(at.dc - at.value - at.mod, at.adv) * 100)
+  const id = yield* ask(g, p, 'козырь', `Проверка: ${at.stat} ${at.dc}, шанс ${now}%. Сыграть козырь?`, [
+    ...plays.map((x) => ({ id: `${x.h.uid}:${x.i}`, label: `«${x.h.name}»: ${x.auto ? 'автоуспех' : `+${x.add}`}` })),
+    { id: 'нет', label: 'без козыря' },
+  ], { ...(card ? { card } : {}), force: true })
+  const used = plays.find((x) => `${x.h.uid}:${x.i}` === id)
+  if (!used) return { add: 0, auto: false }
+  const out: TrumpPlayed = { add: used.auto ? 0 : used.add, auto: used.auto }
+  if (kindOf(g, used.h) === 'антикозырь') { out.risky = used.h; count(p, 'антикозырь сыгран') }
+  spend(g, p, used.h)
+  // «Взрывчатка»: d6 1 — рвануло не там, −3 физ.
+  if (used.h.name === 'Взрывчатка' && rollDie(g, p, 6, '«Взрывчатка»: на 1 рвануло не там') === 1) { say(g, p, 'рвануло не там'); addParam(g, p, 'физ', -3, newCtx('правило')) }
+  return out
+}
+
+/** Антикозырь: сила сработала, катастрофа на d6 1–2 идёт сверху. */
+export function* riskAfter(g: G, p: Player, risky: Held | undefined, ctx: Ctx): Flow {
+  if (!risky) return
+  const item = g.items.get(risky.name)
+  if (rollDie(g, p, 6, `риск «${risky.name}»`) <= 2 && item?.risk) yield* run(g, p, item.risk, { ...ctx, source: 'правило' })
+}
+
+/**
+ * Проверка по правилу (не с карты): козырь до броска, кости, запись в журнал. tags — к каким козырям она открыта.
+ * Возвращает успех и брошенное (для своих последствий у вызывающего).
+ */
+export function* ruleCheck(g: G, p: Player, at: { stat: Stat; dc: number; value: number; mod?: number; adv?: number; what: string; parts?: string[]; tags: Tag[] }, ctx: Ctx = newCtx('правило')): Flow<boolean> {
+  const mod = at.mod ?? 0
+  const adv = at.adv ?? 0
+  const t = yield* offerTrump(g, p, at.tags, { stat: at.stat, dc: at.dc, value: at.value, mod, adv }, ctx.card)
+  const info = { stat: at.stat, dc: at.dc, value: at.value, mod, what: at.what, ...(t.add ? { trump: t.add } : {}), ...(at.parts?.length ? { parts: at.parts } : {}) }
+  const roll: { dice: number[]; sum: number; tap?: true } = t.auto ? { dice: [], sum: 0 } : yield* checkDice(g, p, adv, info, ctx.card)
+  const ok = t.auto || roll.sum + at.value + mod + t.add >= at.dc
+  emit(g, { t: 'проверка', p: p.seat, stat: at.stat, dice: roll.dice, kept: roll.sum, value: at.value, mod, trump: t.add, dc: at.dc, ok, adv, what: at.what, ...(t.auto ? { auto: true as const } : {}), ...(at.parts?.length ? { parts: at.parts } : {}), ...tapped(roll) })
+  yield* riskAfter(g, p, t.risky, ctx)
+  return ok
+}
 
 /** Козыри, антикозыри и расходные вещи игрока, которыми можно усилить проверку с этими тегами. */
 /** Козыри к проверке с этими тегами (прибавка или автоуспех) — до броска. */

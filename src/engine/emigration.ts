@@ -6,7 +6,7 @@
 import { CULTURE_AXES } from '../data/schema.ts'
 import { ask, clamp, countryOf, emit, say, step, type Flow, type G, checkDice, tapped } from './core.ts'
 import { has, held, kindOf, newCtx, relation } from './cond.ts'
-import { chance } from './checks.ts'
+import { chance, ruleCheck } from './checks.ts'
 import { mentorStart, onArrive } from './items.ts'
 import { borderHelp, smugglerChannel } from './tricks.ts'
 import { addParam, count, dropHeld, enterInst, gainItem, lossPsy, removeHeld, rollDie, setClass } from './change.ts'
@@ -191,9 +191,7 @@ export function* emigrate(g: G, p: Player, o: EmigrateOptions = {}): Flow<boolea
   if (kind === 'бегство') {
     // Бегство: без цены и без проверки границы; 🎲 Ловкость 15, провал — −3 физ. и половина Возможностей в дороге.
     const adv = p.predisp === t.flight.stat ? 1 : 0
-    const roll = yield* checkDice(g, p, adv, { stat: t.flight.stat, dc: t.flight.dc, value: p.stats[t.flight.stat], what: 'бегство' })
-    const ok = roll.sum + p.stats[t.flight.stat] >= t.flight.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: t.flight.stat, dice: roll.dice, kept: roll.sum, value: p.stats[t.flight.stat], mod: 0, trump: 0, dc: t.flight.dc, ok, adv, what: 'бегство', ...tapped(roll) })
+    const ok = yield* ruleCheck(g, p, { stat: t.flight.stat, dc: t.flight.dc, value: p.stats[t.flight.stat], adv, what: 'бегство', tags: t.checkTags.flight }, ctx)
     if (!ok) { addParam(g, p, 'физ', t.flight.phys, ctx); if (p.vozm > 0) addParam(g, p, 'возм', -Math.ceil(p.vozm / 2), ctx) }
     count(p, 'бегство')
   } else {
@@ -212,9 +210,7 @@ export function* emigrate(g: G, p: Player, o: EmigrateOptions = {}): Flow<boolea
     } else if (!o.noCheck && !citizen) {
       // «Земляк за границей», «Дальний родственник»: +2 к броску (сверх потолка поправок).
       const mod = borderMod(g, p, c, !!o.invite) + (yield* borderHelp(g, p))
-      const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.border.dc, value: 0, mod, what: 'граница: 3d6' })
-      const ok = roll.sum + mod >= t.border.dc
-      emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: 0, mod, trump: 0, dc: t.border.dc, ok, adv: 0, what: 'граница: 3d6', ...tapped(roll) })
+      const ok = yield* ruleCheck(g, p, { stat: 'Смекалка', dc: t.border.dc, value: 0, mod, what: 'граница: 3d6', tags: t.checkTags.border }, ctx)
       if (!ok) {
         const a = yield* ask(g, p, 'эмиграция', 'Граница не пропустила. Вернуться ни с чем или въехать нелегально?', [
           { id: 'назад', label: 'вернуться (цена потеряна)' }, { id: 'нелегально', label: 'въехать нелегально: «Без документов»' },
@@ -262,9 +258,7 @@ export function* arrive(g: G, p: Player, dest: number, legal: boolean, kind: Kin
         else setClass(g, p, 'Народ')
       } else if (p.cls === 'Интеллигенция' && has(g, p, 'Диплом')) {
         const adv = p.predisp === 'Интеллект' ? 1 : 0
-        const roll = yield* checkDice(g, p, adv, { stat: 'Интеллект', dc: t.diplomaDc, value: p.stats['Интеллект'], what: 'признание диплома' })
-        const ok = roll.sum + p.stats['Интеллект'] >= t.diplomaDc
-        emit(g, { t: 'проверка', p: p.seat, stat: 'Интеллект', dice: roll.dice, kept: roll.sum, value: p.stats['Интеллект'], mod: 0, trump: 0, dc: t.diplomaDc, ok, adv, what: 'признание диплома', ...tapped(roll) })
+        const ok = yield* ruleCheck(g, p, { stat: 'Интеллект', dc: t.diplomaDc, value: p.stats['Интеллект'], adv, what: 'признание диплома', tags: t.checkTags.diploma }, ctx)
         if (!ok) setClass(g, p, 'Народ')
       } else setClass(g, p, 'Народ')
     }
@@ -383,9 +377,7 @@ export function* naturalize(g: G, p: Player): Flow {
     // Супруг(а) +2 — в поправках разбора (раньше прибавлялось молча, и итог на экране не сходился).
     const mod = p.items.some((h) => h.spouse) ? 2 : 0
     const parts = mod ? ['супруг(а) +2'] : []
-    const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.naturalize.dc, value: p.stats['Смекалка'], mod, what: 'натурализация', ...(parts.length ? { parts } : {}) })
-    ok = roll.sum + p.stats['Смекалка'] + mod >= t.naturalize.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod, trump: 0, dc: t.naturalize.dc, ok, adv: 0, what: 'натурализация', ...(parts.length ? { parts } : {}), ...tapped(roll) })
+    ok = yield* ruleCheck(g, p, { stat: 'Смекалка', dc: t.naturalize.dc, value: p.stats['Смекалка'], mod, what: 'натурализация', parts, tags: t.checkTags.citizenship })
   }
   if (!ok) return
   if (t.singleCitizenship.includes(countryOf(g, p).ideology)) p.citizenship = []
@@ -407,9 +399,7 @@ export function* grewUpCitizen(g: G, p: Player): Flow {
   const ethno = g.s.world.cultures[c.mainCultures[0]][CULTURE_AXES.findIndex(([a]) => a === 'Этноцентризм')] === -2
   let ok = !ethno || accStep(g, p) >= t.grewUp.step || relation(g, p.birthCountry, p.country) === 'союз'
   if (!ok) {
-    const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.grewUp.dc, value: p.stats['Смекалка'], what: 'гражданство выросшего (сильный Этноцентризм)' })
-    ok = roll.sum + p.stats['Смекалка'] >= t.grewUp.dc
-    emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod: 0, trump: 0, dc: t.grewUp.dc, ok, adv: 0, what: 'гражданство выросшего (сильный Этноцентризм)', ...tapped(roll) })
+    ok = yield* ruleCheck(g, p, { stat: 'Смекалка', dc: t.grewUp.dc, value: p.stats['Смекалка'], what: 'гражданство выросшего (сильный Этноцентризм)', tags: t.checkTags.citizenship })
   }
   if (!ok) { say(g, p, `сильный Этноцентризм: выросшему здесь гражданства не дали — натурализация по взрослым правилам`); return }
   const birth = g.s.world.countries[p.birthCountry]
@@ -439,9 +429,7 @@ export function* legalize(g: G, p: Player): Flow {
   if (!has(g, p, 'Без документов')) return
   p.counters['подработка без документов'] = (p.counters['подработка без документов'] ?? 0) + 1
   if (p.counters['подработка без документов'] % t.legalizeTurns) return
-  const roll = yield* checkDice(g, p, 0, { stat: 'Смекалка', dc: t.legalizeDc, value: p.stats['Смекалка'], what: 'легализация' })
-  const ok = roll.sum + p.stats['Смекалка'] >= t.legalizeDc
-  emit(g, { t: 'проверка', p: p.seat, stat: 'Смекалка', dice: roll.dice, kept: roll.sum, value: p.stats['Смекалка'], mod: 0, trump: 0, dc: t.legalizeDc, ok, adv: 0, what: 'легализация', ...tapped(roll) })
+  const ok = yield* ruleCheck(g, p, { stat: 'Смекалка', dc: t.legalizeDc, value: p.stats['Смекалка'], what: 'легализация', tags: t.checkTags.legalize })
   if (ok) for (const h of held(g, p, 'Без документов')) removeHeld(g, p, h)
 }
 

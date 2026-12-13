@@ -7,6 +7,7 @@ import { cond, newCtx } from '../src/engine/cond.ts'
 import type { Flow } from '../src/engine/core.ts'
 import { Engine, modeName } from '../src/engine/engine.ts'
 import { pension } from '../src/engine/market.ts'
+import { ruleCheck } from '../src/engine/checks.ts'
 import { runRule } from '../src/engine/rules.ts'
 import { priceOf } from '../src/engine/turn.ts'
 import type { Content, Player, Request } from '../src/engine/types.ts'
@@ -225,5 +226,24 @@ describe('правки 20.11', () => {
     const e = new Engine(quiet(), { mode: 'род', seed: 1, seats: [{ name: 'А' }] } as never, { checkpoints: false })
     expect(e.state.config.span).toBe('lineage')
     expect(modeName(e.state.config)).toBe('Родословная')
+  })
+
+  it('козырь — и в проверках по правилам (13.12): граница с «Пограничником», легализация со «Звонком наверх», без подходящего — не спрашивают', () => {
+    const { e, p } = lab(7)
+    drive(gainItem(e.g, p, 'Пограничник'))
+    drive(gainItem(e.g, p, 'Звонок наверх'))
+    // Граница: #эмиграция — «Пограничник» +3; «Звонок наверх» (#бюрократия #закон) не подходит.
+    const border = drive(ruleCheck(e.g, p, { stat: 'Смекалка', dc: 12, value: 0, what: 'граница: 3d6', tags: real.tables.emigration.checkTags.border }), (r) => r.options.find((o) => o.label.includes('Пограничник'))?.id)
+    const q = border.asked.find((r) => r.type === 'козырь')
+    expect(q?.options.map((o) => o.label)).toEqual(['«Пограничник»: +3', 'без козыря'])
+    const last = e.state.log.filter((x) => x.t === 'проверка').pop()
+    expect(last).toMatchObject({ what: 'граница: 3d6', trump: 3 })
+    // Легализация: #бюрократия #закон #эмиграция — «Звонок наверх» даёт автоуспех.
+    const legal = drive(ruleCheck(e.g, p, { stat: 'Смекалка', dc: 30, value: 0, what: 'легализация', tags: real.tables.emigration.checkTags.legalize }), (r) => r.options.find((o) => o.label.includes('Звонок наверх'))?.id)
+    expect(legal.value).toBe(true)
+    expect(p.items.some((h) => h.name === 'Звонок наверх')).toBe(false)
+    // Аттестация (#работа #карьера): ни один не подходит — вопроса о козыре нет.
+    const att = drive(ruleCheck(e.g, p, { stat: 'Интеллект', dc: 12, value: 5, what: 'аттестация', tags: ['#работа', '#карьера'] }))
+    expect(att.asked.some((r) => r.type === 'козырь')).toBe(false)
   })
 })

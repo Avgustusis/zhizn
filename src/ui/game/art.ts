@@ -12,7 +12,18 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Портреты рас: R01–R07 (лорбук, Письмо 2). */
 export const RACE_ART: Record<string, string> = { 'Лирены': 'R01', 'Тальвы': 'R02', 'Сэйны': 'R03', 'Ванэи': 'R04', 'Кессы': 'R05', 'Ориды': 'R06', 'Аэлы': 'R07' }
-export const raceArt = (race: string): string | undefined => (RACE_ART[race] ? `races/${RACE_ART[race]}` : undefined)
+/** Класс — в имени файла портрета (tools/portraits.py). */
+const CLASS_SLUG: Record<string, string> = { 'Народ': 'narod', 'Армия': 'armiya', 'Полиция': 'policiya', 'Интеллигенция': 'intelligenciya', 'Мафия': 'mafiya', 'Олигархи': 'oligarhi' }
+/**
+ * Фото в деле (Август, 13.12): раса, пол и возраст. Детство — ребёнок, Юность — юный, Молодость и Зрелость — взрослый
+ * в одежде своего класса, Старость и Древность — пожилой. Гравюры — public/art/portraits (tools/portraits.py).
+ */
+export function portraitOf(p: { race: string; sex: 'м' | 'ж'; seg: number; cls: string }): string | undefined {
+  const code = RACE_ART[p.race]
+  if (!code) return undefined
+  const age = p.seg <= 0 ? 'child' : p.seg === 1 ? 'youth' : p.seg <= 3 ? `adult-${CLASS_SLUG[p.cls] ?? 'narod'}` : 'old'
+  return `portraits/${code}/${p.sex === 'ж' ? 'f' : 'm'}-${age}`
+}
 
 /** «Своё дело»: F01–F22; у малых и растущих дел две картинки — малое и выросшее (соавтор, 29.11). */
 const BUSINESS_ART: Record<string, string[]> = {

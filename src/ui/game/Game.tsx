@@ -21,6 +21,7 @@ import type { GameConfig, GameState, Request, SaveFile } from '../../engine/type
 import { capital, glyphText } from '../text.ts'
 import { askNow, deckOfId, firstBeat, onTable, view, type Act, type CardEv } from './beats.ts'
 import { cardById, content, yearOf } from './content.ts'
+import { moveDieOf, totalRounds } from '../../engine/pace.ts'
 import { Clock, Dossier, Metrika, MoveStrip } from './Desk.tsx'
 import { Radio } from './Radio.tsx'
 import { AskForm, CardSheet, DebugMenu, GameOver, MovePanel, NoticeSlip, RollAsk, RollPanel } from './Sheets.tsx'
@@ -58,13 +59,12 @@ function store(x: Saved | null): void {
 }
 function infoOf(e: Engine, metrika: boolean): SavedInfo {
   const s = e.state
-  const w = content.tables.world
   const human = s.players.find((p) => !s.config.seats[p.seat]?.ai)
   return {
     names: s.config.seats.filter((x) => !x.ai).map((x) => x.name),
     mode: modeName(s.config),
     round: s.round + 1,
-    rounds: s.config.rounds ?? w.worldTurns[s.config.span] * w.roundsPerWorldTurn,
+    rounds: totalRounds(content.tables, s.config),
     ...(human && metrika && s.phase !== 'подготовка' ? { year: yearOf(human) } : {}),
     ...(e.over ? { over: true } : {}),
   }
@@ -264,7 +264,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
             <div className="mk-actions">
               {mode === 'bar' && req ? (
                 <>
-                  <button className="mk-main" onClick={() => answer(req.options.find((o) => o.id === 'бросок' && !o.off)?.id ?? req.options.find((o) => !o.off)!.id)}>🎲 {req.options.some((o) => o.id === 'бросок') ? 'Бросить D6 — ход' : capital(glyphText(req.options.find((o) => !o.off)!.label))}</button>
+                  <button className="mk-main" onClick={() => answer(req.options.find((o) => o.id === 'бросок' && !o.off)?.id ?? req.options.find((o) => !o.off)!.id)}>🎲 {req.options.some((o) => o.id === 'бросок') ? `Бросить D${moveDieOf(content.tables, e.state.config)} — ход` : capital(glyphText(req.options.find((o) => !o.off)!.label))}</button>
                   {req.options.filter((o) => o.id !== 'бросок' && (!o.off || o.id === 'эмиграция' || o.id === 'тихий дом')).map((o) => o.off
                     // Уехать не на что: кнопки нет, вместо неё плашка (Август, 06.12; название рабочее).
                     ? <p key={o.id} className="g-alt-off" role="note"><b>Не позволено состоянием</b><small>{capital(o.off)}</small></p>

@@ -4,7 +4,7 @@ import { loadContent } from '../src/data/content.ts'
 import { Engine } from '../src/engine/engine.ts'
 import { aiAnswer } from '../src/engine/ai/index.ts'
 import type { LogEvent, Request } from '../src/engine/types.ts'
-import { itemLook, placeArt, placeTitle, raceArt, RACE_ART, stampLines, youthArt } from '../src/ui/game/art.ts'
+import { itemLook, placeArt, placeTitle, RACE_ART, stampLines, youthArt } from '../src/ui/game/art.ts'
 import { ageOf, yearOf } from '../src/ui/game/content.ts'
 import { askNow, firstBeat, notices, onTable, parsePart, view, type Act } from '../src/ui/game/beats.ts'
 
@@ -50,7 +50,7 @@ describe('Экран партии (5б): иллюстрации', () => {
       if (p) expect(exists(p), `${a.place}: ${p}`).toBe(true)
       if (a.id.startsWith('молодость-')) expect(youthArt(a.id) && exists(youthArt(a.id)!), a.id).toBe(true)
     }
-    for (const race of Object.keys(RACE_ART)) expect(exists(raceArt(race)!), race).toBe(true)
+    for (const code of Object.values(RACE_ART)) expect(exists(`races/${code}`), code).toBe(true)
   })
 })
 

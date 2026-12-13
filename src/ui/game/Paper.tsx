@@ -188,8 +188,6 @@ export function Paper({ s, country, seat, year }: { s: GameState; country?: numb
                 <p><b>Сильно:</b> {prof.strong.join(', ') || '—'}</p>
                 <p><b>Умеренно:</b> {prof.moderate.join(', ') || '—'}</p>
                 <p className="g-muted"><b>Посередине:</b> {prof.neutral.join(', ') || '—'}</p>
-                <p><b>Обряд:</b> {lore.rite}</p>
-                <p><b>Имена:</b> {lore.people.map(([n, what]) => `${n} — ${what}`).join('; ')}</p>
               </div>
             </article>
           )

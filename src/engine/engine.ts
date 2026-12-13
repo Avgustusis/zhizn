@@ -10,6 +10,7 @@ import { playerTurn } from './turn.ts'
 import { foresight, worldTurn } from './world.ts'
 import { frontRound, scenarioOver } from './war.ts'
 import type { Content, GameConfig, GameState, Player, Request, SaveFile } from './types.ts'
+import { isRich, roundsPerWorldTurnOf, totalRounds } from './pace.ts'
 
 export interface EngineOptions {
   /** Снимки на начало каждого шага: нужны для сохранения. В симуляциях выключают ради скорости. */
@@ -24,7 +25,9 @@ export function normalizeConfig(c: GameConfig): void {
 }
 
 /** Название режима для экрана: «Биография», «Родословная», «Легенда», «Сага». */
-export const modeName = (c: GameConfig): string => (c.scenario === 'война' ? 'Война' : c.start === 'tale' ? (c.span === 'lineage' ? 'Сага' : 'Легенда') : c.span === 'lineage' ? 'Родословная' : 'Биография')
+const baseMode = (c: GameConfig): string => (c.scenario === 'война' ? 'Война' : c.start === 'tale' ? (c.span === 'lineage' ? 'Сага' : 'Легенда') : c.span === 'lineage' ? 'Родословная' : 'Биография')
+/** Имя режима для бланка сохранения; «Насыщенная Биография», «Насыщенная Легенда» (13.12). */
+export const modeName = (c: GameConfig): string => (isRich(c) ? `Насыщенная ${baseMode(c)}` : baseMode(c))
 
 const active = (p: Player | undefined): p is Player => !!p && p.alive && !p.finished
 
@@ -132,7 +135,7 @@ export class Engine {
         seat = 0
         s.round += 1
         if (s.war) s.frontDue = true
-        const per = this.g.c.tables.world.roundsPerWorldTurn
+        const per = roundsPerWorldTurnOf(this.g.c.tables, s.config)
         if (s.round % per === 0) s.worldDue = true
         // Предчувствие — за круг до мирового хода.
         if ((s.round + 1) % per === 0) foresight(this.g)
@@ -147,8 +150,7 @@ export class Engine {
   /** Партия кончается, когда дошли мировые часы или не осталось живых. */
   private endCheck(): void {
     const s = this.g.s
-    const w = this.g.c.tables.world
-    const rounds = s.config.rounds ?? w.worldTurns[s.config.span] * w.roundsPerWorldTurn
+    const rounds = totalRounds(this.g.c.tables, s.config)
     if (s.round >= rounds || !s.players.some(active)) return this.finish()
     if (!active(s.players[s.current])) {
       const next = s.players.findIndex((p, i) => i > s.current && active(p))

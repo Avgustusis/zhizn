@@ -106,14 +106,15 @@ const SEALED = <SealButton pressed label="Бросок заверен" />
 /**
  * Ряд печати (Август, 09.12: «папки скачут вверх-вниз»): печать, после касания — её оттиск на том же месте; итог броска
  * встаёт рядом с ним, а не вместо, — высота папки не меняется (папка прибита к низу, и любая разница в высоте двигала
- * её верх). side — печать слева, итог справа (лист хода, он узкий); иначе печать посередине, слева штамп, справа кнопка.
+ * её верх). side — итог слева, печать справа (лист хода, он узкий; Август, 13.12: «печать справа, кость слева»); иначе
+ * печать посередине, слева штамп, справа кнопка.
  */
 function SealRow({ seal, note, left, right, side }: { seal: ReactNode; note?: string; left?: ReactNode; right?: ReactNode; side?: boolean }) {
   return (
     <div className={'g-seal-row' + (side ? ' side' : '')}>
-      {!side && <div className="g-seal-l">{left}</div>}
+      {side ? <div className="g-seal-l">{right}</div> : <div className="g-seal-l">{left}</div>}
       <div className="g-seal-col">{seal}<small>{note ?? '\u00a0'}</small></div>
-      <div className="g-seal-r">{right}</div>
+      {!side && <div className="g-seal-r">{right}</div>}
     </div>
   )
 }
@@ -500,6 +501,7 @@ export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom, tr
   const results = s.log.slice(shown.at + 1, Math.min(shown.end, hideFrom ?? Number.POSITIVE_INFINITY)).filter((ev) => ('p' in ev ? ev.p === shown.ev.p : worldy))
   const channel = traceChannel(card.trace, s.players[shown.ev.p]?.cls, content.tables.social.channels)
   const technique = DECK_TECHNIQUE[base] ?? 'документ'
+  const before = !trumps ? [] : choice && !choice.options.some((o) => !o.off && o.check) ? [] : trumps.before
   return (
     <>
     <div className={'g-shade' + (leaving ? ' out' : '')} />
@@ -511,11 +513,12 @@ export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom, tr
       <div className={`mk-art g-art g-art-${technique.split(' ')[0]}`}><span>Иллюстрация · {technique}</span></div>
       {card.text && <p className="mk-card-text">{card.text}</p>}
       {head && <div className="mk-card-rule"><SrcLayout src={head} channel={channel} /></div>}
-      {/* Какие козыри подходят к этой карте — видно сразу, гадать не надо (Август, 08.12). */}
-      {trumps && (trumps.before.length > 0 || trumps.after.length > 0) && (
+      {/* Какие козыри подходят к этой карте — видно сразу, гадать не надо (Август, 08.12). Козырь к проверке — только если
+          проверка есть в открытом варианте: вариант, закрытый характером, козырь не открывает (13.12, «Шуба и часы»). */}
+      {trumps && (before.length > 0 || trumps.after.length > 0) && (
         <div className="g-card-trumps" role="note">
           <b>Козыри к этой карте</b>
-          {trumps.before.length > 0 && <p><small>до броска, к проверке:</small> {trumps.before.join(', ')}</p>}
+          {before.length > 0 && <p><small>до броска, к проверке:</small> {before.join(', ')}</p>}
           {trumps.after.length > 0 && <p><small>после броска — смягчить потерю:</small> {trumps.after.join(' ')}</p>}
         </div>
       )}

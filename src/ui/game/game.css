@@ -304,7 +304,8 @@
 /* Печать «Заверено»: круглая синяя, по кольцу — «Бюро переписи · бросок заверен», в середине — лента. */
 /* Ряд печати (Август, 09.12): печать, потом её оттиск на том же месте, итог — рядом; высота ряда одна и та же. */
 .g-seal-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); align-items: center; gap: 10px; margin: 2px 0 0; }
-.g-seal-row.side { grid-template-columns: 112px minmax(0, 1fr); }
+.g-seal-row.side { grid-template-columns: minmax(0, 1fr) 112px; }
+.g-seal-row.side .g-seal-l { justify-self: stretch; text-align: right; }
 .g-seal-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .g-seal-col small { font: 11px/15px var(--mono); color: var(--muted); }
 .g-seal-l { justify-self: end; }

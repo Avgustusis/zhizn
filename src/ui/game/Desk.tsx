@@ -12,9 +12,10 @@ import type { GameState, Held, LogEvent, Player } from '../../engine/types.ts'
 import { describe } from '../log.ts'
 import { Rich } from '../Rich.tsx'
 import { glyphText } from '../text.ts'
-import { artUrl, countryColor, countryShort, itemLook, raceArt, stampLines, type DocKind } from './art.ts'
+import { artUrl, countryColor, countryShort, itemLook, portraitOf, stampLines, type DocKind } from './art.ts'
 import { lastMove } from './beats.ts'
 import { content, signed, splitName, yearOf } from './content.ts'
+import { roundsPerWorldTurnOf, totalRounds } from '../../engine/pace.ts'
 import { Bureau } from './Bureau.tsx'
 import { Paper } from './Paper.tsx'
 import { Passport } from './Passport.tsx'
@@ -28,9 +29,8 @@ const hasP = (ev: LogEvent): ev is Extract<LogEvent, { p: number }> => 'p' in ev
 
 /** Мировые часы: год Счёта, круг, мировой ход, стабильность стран (своя подчёркнута), война. */
 export function Clock({ s, mine, year }: { s: GameState; mine?: number; year?: number }) {
-  const w = content.tables.world
-  const rounds = s.config.rounds ?? w.worldTurns[s.config.span] * w.roundsPerWorldTurn
-  const turns = Math.max(1, Math.round(rounds / w.roundsPerWorldTurn))
+  const rounds = totalRounds(content.tables, s.config)
+  const turns = Math.max(1, Math.round(rounds / roundsPerWorldTurnOf(content.tables, s.config)))
   const war = s.war && s.war.over === undefined ? s.war : undefined
   const names = (ids: number[]) => ids.map((id) => s.world.countries[id]?.name).join(', ')
   return (
@@ -180,7 +180,7 @@ function Front({ e, p }: { e: Engine; p: Player }) {
   // Срыв: до конца отрезка рынок закрыт, кроме лечения, — печатью рядом со званиями и долгом (Август, 06.12).
   const broke = !!p.rules['срыв']
   const inst = p.inst ? (p.inst.kind === 'фронт' ? `на «Фронте»${p.inst.foreign ? ' (доброволец)' : ''}` : p.inst.kind) : ''
-  const portrait = raceArt(p.race)
+  const portrait = portraitOf(p)
   return (
     <>
       <div className="mk-id">
@@ -352,7 +352,7 @@ export function Metrika({ e, p, onAccept }: { e: Engine; p: Player; onAccept: ()
   const birthLog = s.log.slice(0, firstTurn < 0 ? s.log.length : firstTurn)
   const search = birthLog.find((ev): ev is Extract<LogEvent, { t: 'проверка' }> => ev.t === 'проверка' && ev.p === p.seat && ev.what === 'поиск смысла')
   const m = meaningOf(e.g, p)
-  const portrait = raceArt(p.race)
+  const portrait = portraitOf(p)
   return (
     <div className="g-setup">
       <article className="g-form g-metrika">

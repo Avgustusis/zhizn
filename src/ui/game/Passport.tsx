@@ -7,7 +7,7 @@ import { CULTURE_AXES } from '../../data/schema.ts'
 import type { Engine } from '../../engine/engine.ts'
 import { emigrationSummary } from '../../engine/emigration.ts'
 import type { Player } from '../../engine/types.ts'
-import { artUrl, countryColor, raceArt, stampLines } from './art.ts'
+import { artUrl, countryColor, portraitOf, stampLines } from './art.ts'
 import { content, signed, splitName, yearOf } from './content.ts'
 import { countryFull, scriptUrl } from './lore.ts'
 import { Seal } from './Paper.tsx'
@@ -141,7 +141,7 @@ export function Passport({ e, p }: { e: Engine; p: Player }) {
   const issuerId = p.citizenship.includes(p.country) ? p.country : p.citizenship.at(-1)
   const issuer = issuerId !== undefined ? s.world.countries[issuerId] : undefined
   const name = splitName(p.name)
-  const portrait = raceArt(p.race)
+  const portrait = portraitOf(p)
   const mrz = mrzLine(issuer?.name ?? 'Бюро', name.call, name.no)
   // Машинная строка — письмом культуры страны (Август, 06.12); письмо сверху вниз — колонками справа.
   const own = [p.culture, p.culture2]

@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ARCHETYPES, bureauName } from '../../engine/ai/persona.ts'
 import { PRESETS, type Preset } from '../../engine/presets.ts'
 import type { GameConfig, SeatConfig } from '../../engine/types.ts'
-import { artUrl, raceArt } from './art.ts'
+import { SEGMENTS } from '../../data/schema.ts'
+import { artUrl, portraitOf } from './art.ts'
 import { splitName } from './content.ts'
 
 /** Сводка сохранённой партии — для папки: кто за столом, режим, круг, год Счёта, когда сохранено. */
@@ -49,6 +50,8 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
   // Режим «Фронт» — один игрок и один из четырёх готовых героев (Август, 08.12).
   const [preset, setPreset] = useState<Preset>('призывник')
   const war = mode === 'war'
+  // Течение жизни (Август, 13.12): «Насыщенная» — ход на D4, партия длиннее, событий больше; мировых ходов те же 10.
+  const [rich, setRich] = useState(false)
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000))
   const [typing, setTyping] = useState<number | null>(null)
   const [signed, setSigned] = useState(false)
@@ -80,7 +83,7 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
     setSigned(true)
     const config: GameConfig = war
       ? { span: 'one', start: 'dice', seed, seats: [{ name: seats[0].name.trim() }], scenario: 'война', preset }
-      : { span: 'one', start, seed, seats: seats.map((x) => ({ ...x, name: x.name.trim() })) }
+      : { span: 'one', start, seed, seats: seats.map((x) => ({ ...x, name: x.name.trim() })), ...(rich ? { pace: 'насыщенная' as const } : {}) }
     window.setTimeout(() => onStart(config), 650)
   }
 
@@ -137,12 +140,22 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
           <label className="off"><input type="radio" disabled /> <b>Род</b> · «Родословная», «Сага»<small>Поколения — после интерфейса.</small></label>
         </div>
 
+        {!war && (
+          <>
+            <h2 className="g-form-h">Течение жизни</h2>
+            <div className="g-modes">
+              <label className={!rich ? 'on' : ''}><input type="radio" checked={!rich} onChange={() => setRich(false)} /> <b>{mode === 'tale' ? 'Обычная Сказка' : 'Обычная Быль'}</b><small>Ход — D6. Партия — 50 кругов, мировой ход раз в 5 кругов.</small></label>
+              <label className={rich ? 'on' : ''}><input type="radio" checked={rich} onChange={() => setRich(true)} /> <b>{mode === 'tale' ? 'Насыщенная Легенда' : 'Насыщенная Биография'}</b><small>Ход — D4: по полю медленнее, событий на треть больше. Партия длиннее — 70 кругов, мировой ход раз в 7 кругов: мировых ходов те же 10, мир меняется в том же темпе жизни.</small></label>
+            </div>
+          </>
+        )}
+
         {war && (
           <>
             <h2 className="g-form-h">Кто идёт на фронт</h2>
             <div className="g-presets" role="radiogroup" aria-label="герой режима «Фронт»">
               {PRESETS.map((x) => {
-                const art = raceArt(x.race)
+                const art = portraitOf({ ...x, seg: SEGMENTS.indexOf(x.seg) })
                 return (
                   <button key={x.id} role="radio" aria-checked={preset === x.id} className={'g-preset' + (preset === x.id ? ' on' : '')} onClick={() => setPreset(x.id)}>
                     {art && <img src={artUrl(art)} alt="" />}
