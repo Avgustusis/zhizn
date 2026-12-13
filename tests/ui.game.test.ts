@@ -194,7 +194,8 @@ describe('Движок для экрана партии', () => {
         if (ev.t !== 'проверка' || !ev.parts) continue
         withParts++
         const nums = ev.parts.map(parsePart).filter(([, n]) => n !== null)
-        const card = nums.filter(([w]) => w.startsWith('карта')).reduce((a, [, n]) => a + (n ?? 0), 0)
+        // Вне потолка ±3 — поправки карты и донос (ctx.penalty).
+        const card = nums.filter(([w]) => w.startsWith('карта') || w.startsWith('донос')).reduce((a, [, n]) => a + (n ?? 0), 0)
         const sum = nums.reduce((a, [, n]) => a + (n ?? 0), 0)
         if (sum !== ev.mod) expect(Math.abs(ev.mod - card)).toBe(content.tables.check.situationalCap)
       }

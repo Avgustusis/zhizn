@@ -488,7 +488,7 @@ export function CardSheet({ s, card: shown, req, onAnswer, onClose, hideFrom, tr
   const base = deckBase(shown.ev.deck)
   const color = DECK_COLORS[base] ?? '#A8322B'
   const segWord = shown.ev.deck.split('.')[1]
-  const band = `${DECK_NAMES[base] ?? capital(base)}${segWord && SEG_CODE[segWord] ? ` · ${SEG_CODE[segWord]}` : card.cls ? ` · ${card.cls}` : ''}`
+  const band = shown.ev.deck === 'класс.юность' ? `Класс семьи · ${card.cls}` : `${DECK_NAMES[base] ?? capital(base)}${segWord && SEG_CODE[segWord] ? ` · ${SEG_CODE[segWord]}` : card.cls ? ` · ${card.cls}` : ''}`
   // Клетка — только у своей карты из журнала; у общих карт («Мир», «Смута») и вопросов без записи в журнале её нет.
   const move = base === 'мир' || base === 'смута' || shown.at >= s.log.length ? undefined : lastMove(s.log, shown.ev.p, shown.at)
   const mine = req && req.card === card.id ? req : null

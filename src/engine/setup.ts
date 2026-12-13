@@ -116,8 +116,8 @@ export function setupWorld(g: G, ideologies?: Ideo[]): void {
 /** Стопки: колоды событий (стопка класса — у каждого класса своя), люди, «Верхи», «Дно», смыслы. */
 export function setupPiles(g: G): void {
   for (const [deck, cards] of Object.entries(g.c.decks)) {
-    if (deck === 'класс') {
-      for (const cls of CLASSES) g.s.piles[`класс.${cls}`] = shuffle(g, cards.filter((c) => c.cls === cls).map((c) => c.id))
+    if (deck === 'класс' || deck === 'класс.юность') {
+      for (const cls of CLASSES) g.s.piles[`${deck}.${cls}`] = shuffle(g, cards.filter((c) => c.cls === cls).map((c) => c.id))
     } else g.s.piles[deck] = shuffle(g, cards.filter((c) => !c.cell).map((c) => c.id))
   }
   for (const deck of ['Верхи', 'Дно'] as const) {

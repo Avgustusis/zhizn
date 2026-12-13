@@ -261,7 +261,9 @@ function* resolveCell(g: G, p: Player, cell: BoardCell): Flow {
   const t = g.c.tables
   emit(g, { t: 'клетка', p: p.seat, seg: segName(p), ...(cell.n ? { n: cell.n } : {}), type: cell.type })
   if (cell.type === 'возраст') yield* drawCard(g, p, t.ageDeck[segName(p)])
-  else if (cell.type === 'класс') yield* drawCard(g, p, `класс.${p.cls}`)
+  // Юность — карта класса семьи, в которой растёшь (Август, 13.12: «сослуживец в юности нереалистичен»); партия,
+  // сохранённая до этой колоды, тянет по-старому.
+  else if (cell.type === 'класс') yield* drawCard(g, p, segName(p) === 'Юность' && g.s.piles[`класс.юность.${p.familyCls}`] ? `класс.юность.${p.familyCls}` : `класс.${p.cls}`)
   else if (cell.type === 'развилка') { if (!cell.fork) yield* drawCard(g, p, 'развилка') } else if (t.cellDeck[cell.type]) yield* drawCard(g, p, t.cellDeck[cell.type])
 }
 

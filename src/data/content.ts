@@ -22,6 +22,7 @@ import ageYouth from './decks/age-youth.json' with { type: 'json' }
 import asylum from './decks/asylum.json' with { type: 'json' }
 import bondage from './decks/bondage.json' with { type: 'json' }
 import cls from './decks/class.json' with { type: 'json' }
+import clsYouth from './decks/class-youth.json' with { type: 'json' }
 import country from './decks/country.json' with { type: 'json' }
 import culture from './decks/culture.json' with { type: 'json' }
 import fate from './decks/fate.json' with { type: 'json' }
@@ -31,7 +32,7 @@ import relations from './decks/relations.json' with { type: 'json' }
 import turmoil from './decks/turmoil.json' with { type: 'json' }
 import world from './decks/world.json' with { type: 'json' }
 
-const files = [ageChildhood, ageYouth, ageYoung, ageMature, ageOld, ageAncient, relations, culture, country, cls, fate, forks, turmoil, world, prison, asylum, bondage]
+const files = [ageChildhood, ageYouth, ageYoung, ageMature, ageOld, ageAncient, relations, culture, country, cls, clsYouth, fate, forks, turmoil, world, prison, asylum, bondage]
   .map((f) => DeckFile.parse(f))
 
 /** Собрать содержание. Проверка схемой — один раз при загрузке. */

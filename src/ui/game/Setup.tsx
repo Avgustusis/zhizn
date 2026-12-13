@@ -155,7 +155,8 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
             <h2 className="g-form-h">Кто идёт на фронт</h2>
             <div className="g-presets" role="radiogroup" aria-label="герой режима «Фронт»">
               {PRESETS.map((x) => {
-                const art = portraitOf({ ...x, seg: SEGMENTS.indexOf(x.seg) })
+                // Герои «Фронта» — взрослые в армейской форме, какой бы ни был класс (Август, 13.12).
+                const art = portraitOf({ ...x, seg: SEGMENTS.indexOf(x.seg), cls: 'Армия' })
                 return (
                   <button key={x.id} role="radio" aria-checked={preset === x.id} className={'g-preset' + (preset === x.id ? ' on' : '')} onClick={() => setPreset(x.id)}>
                     {art && <img src={artUrl(art)} alt="" />}
