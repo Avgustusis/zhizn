@@ -1,7 +1,7 @@
 /**
  * Вкладка «Бюро» (этап 5в-3): шкаф Генерального инспектора. «Письмо Предшественника» по главам (снимок лорбука
  * подгружается, только когда его открывают), «Азбука семи письменностей» постранично, «Вестник Академии · спецвыпуск» и
- * папка «Карты» (Август, 10.12), полка пластинок (Август, 09.12), место под правила для телефона.
+ * папка «Карты» (Август, 10.12), полка пластинок (Август, 09.12), «Правила» — пособие Бюро с пометками Предшественника (14.12).
  */
 import { useEffect, useState } from 'react'
 import { artUrl } from './art.ts'
@@ -15,12 +15,26 @@ import { CULTURES } from '../../data/schema.ts'
 type Shelf = 'письмо' | 'азбука' | 'вестник' | 'карты' | 'пластинки' | 'правила'
 const SHELVES: [Shelf, string][] = [['письмо', 'Письмо'], ['азбука', 'Азбука'], ['вестник', 'Вестник'], ['карты', 'Карты'], ['пластинки', 'Пластинки'], ['правила', 'Правила']]
 
-/** Глава письма загружается один раз на сеанс. */
-let cache: Chapter[] | undefined
-async function loadLetter(): Promise<Chapter[]> {
-  if (!cache) cache = parseLetter((await import('../../../reference/lore/letter_ru.md?raw')).default)
-  return cache
+/** Письмо и правила загружаются один раз на сеанс, когда их открывают. */
+const caches: Record<string, Chapter[]> = {}
+const LOADERS: Record<'письмо' | 'правила', () => Promise<{ default: string }>> = {
+  'письмо': () => import('../../../reference/lore/letter_ru.md?raw'),
+  'правила': () => import('../../data/rules/pravila_ru.md?raw'),
 }
+async function loadBook(id: 'письмо' | 'правила'): Promise<Chapter[]> {
+  caches[id] ??= parseLetter((await LOADERS[id]()).default)
+  return caches[id]
+}
+
+/**
+ * Страницы правил по плану (ответ соавтора 14.12): пишутся по одной, соавтор сверяет каждую с концепцией.
+ * Ещё не написанные видны в оглавлении серыми.
+ */
+const RULE_PAGES = [
+  'Подготовка партии', 'Цель: жизнь, счастье и смысл', 'Ход: кубик, клетки, развилки, мировые часы', 'Герой: характеристики, здоровье, Возможности',
+  'Беды и институты: смерть, срыв, тюрьма, больница, кабала', 'Проверки и козыри', 'Рынок: слоты, работа, лечение, Город', 'Класс и общество',
+  'Страны и мир: строи, кризисы, смена власти, война', 'Эмиграция', 'Семья', 'Конец партии: Итог жизни и «Итог мира»', 'Режимы: Быль, Сказка, Фронт; течение жизни',
+]
 
 function Text({ text }: { text: string }) {
   return <>{inline(text).map((x, i) => (x.b ? <b key={i}>{x.text}</b> : x.i ? <i key={i}>{x.text}</i> : <span key={i}>{x.text}</span>))}</>
@@ -71,13 +85,26 @@ function BlockView({ b }: { b: Block }) {
   }
 }
 
-function Letter() {
-  const [chapters, setChapters] = useState<Chapter[] | undefined>(cache)
+/** Письмо Предшественника и «Рабочие обязанности»: оглавление → глава, листать вперёд и назад. */
+function Book({ id }: { id: 'письмо' | 'правила' }) {
+  const [chapters, setChapters] = useState<Chapter[] | undefined>(caches[id])
   const [open, setOpen] = useState<number | undefined>()
   const [failed, setFailed] = useState(false)
-  useEffect(() => { if (!chapters) loadLetter().then(setChapters, () => setFailed(true)) }, [chapters])
-  if (failed) return <p className="mk-muted">Письмо не загрузилось. Проверь связь и открой вкладку ещё раз.</p>
+  useEffect(() => { if (!chapters) loadBook(id).then(setChapters, () => setFailed(true)) }, [chapters, id])
+  if (failed) return <p className="mk-muted">{id === 'письмо' ? 'Письмо' : 'Пособие'} не загрузилось. Проверь связь и открой полку ещё раз.</p>
   if (!chapters) return <p className="mk-muted">Достаю папку из ящика…</p>
+  if (open === undefined && id === 'правила') {
+    const num = (t: string) => Number(/^(\d+)\./.exec(t)?.[1])
+    return (
+      <div className="g-bu-toc">
+        <p className="g-bu-to">Пособие Бюро переписи. Рабочие обязанности Генерального инспектора. Пометки на полях — рукой Предшественника: совет, а не правило.</p>
+        <ol>{RULE_PAGES.map((title, i) => {
+          const at = chapters.findIndex((c) => num(c.title) === i + 1)
+          return <li key={i}>{at >= 0 ? <button onClick={() => setOpen(at)}>{chapters[at].title}</button> : <span className="g-bu-soon">{i + 1}. {title} <small>— пишется</small></span>}</li>
+        })}</ol>
+      </div>
+    )
+  }
   if (open === undefined) return (
     <div className="g-bu-toc">
       <p className="g-bu-to">Генеральному инспектору Бюро переписи, вступающему в должность. Лично. Вскрыть по принятии дел.</p>
@@ -122,18 +149,12 @@ export function Bureau() {
         <p className="mk-form">Бюро переписи · шкаф Генерального инспектора</p>
         <div className="g-bu-shelves" role="tablist">{SHELVES.map(([id, label]) => <button key={id} role="tab" aria-selected={shelf === id} className={shelf === id ? 'on' : ''} onClick={() => setShelf(id)}>{label}</button>)}</div>
       </header>
-      {shelf === 'письмо' && <Letter />}
+      {shelf === 'письмо' && <Book key="письмо" id="письмо" />}
       {shelf === 'азбука' && <Azbuka />}
       {shelf === 'вестник' && <Vestnik />}
       {shelf === 'карты' && <Maps />}
       {shelf === 'пластинки' && <Vinyl />}
-      {shelf === 'правила' && (
-        <div className="g-bu-rules">
-          <h3>Рабочие обязанности</h3>
-          <p>Здесь будут правила, переписанные для телефона: ход, рынок, проверки, мир, эмиграция, наследники — коротко и с примерами.</p>
-          <p className="mk-muted">Пока раздел готовится, подсказки к правилам — в самих окнах игры: у вариантов выбора, в разборе броска и в «Паспорте».</p>
-        </div>
-      )}
+      {shelf === 'правила' && <Book key="правила" id="правила" />}
     </div>
   )
 }
