@@ -22,3 +22,17 @@ describe('портрет в деле по возрасту и классу (Ав
     for (let i = 1; i <= 8; i++) for (const s of ['f', 'm']) expect(existsSync(`public/art/portraits/bureau/0${i}-${s}.webp`)).toBe(true)
   })
 })
+
+describe('служащий Бюро на обложке дела (14.12)', () => {
+  it('служба растёт с мировыми часами до главного инспектора страны; на фронте — боец ударной группы; без выбора — нет портрета', async () => {
+    const { staffOf, staffStep } = await import('../src/ui/game/staff.ts')
+    const s = { worldTurns: 0, config: { span: 'one', seats: [{ name: 'А', inspector: 'ж' }, { name: 'Б' }] }, players: [{ seat: 0 }, { seat: 1 }] } as unknown as import('../src/engine/types.ts').GameState
+    const steps = Array.from({ length: 11 }, (_, wt) => staffStep({ ...s, worldTurns: wt }))
+    expect(steps).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5])
+    expect(staffOf(s, 0)).toEqual({ step: 1, img: 'portraits/bureau/01-f', title: 'Переписчица улиц' })
+    expect(staffOf({ ...s, worldTurns: 8 }, 0)?.title).toBe('Главный инспектор страны')
+    expect(staffOf(s, 1)).toBeUndefined()
+    const front = { ...s, players: [{ seat: 0, inst: { kind: 'фронт' } }] } as unknown as import('../src/engine/types.ts').GameState
+    expect(staffOf(front, 0)).toMatchObject({ step: 7, img: 'portraits/bureau/07-f' })
+  })
+})

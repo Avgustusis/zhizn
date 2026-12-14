@@ -487,3 +487,14 @@
 .g-epoch-countries small { display: block; color: var(--muted); font-size: 12px; }
 .g-epoch-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .g-epoch-who .mk-ai { margin-left: 0; }
+/* «Кто вы?» и служащий Бюро на обложке (14.12). */
+.g-whoami { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; flex-wrap: wrap; }
+.g-whoami-q { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.g-whoami-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1.5px solid #c9c0ad; background: #fbf8f1; border-radius: 3px; cursor: pointer; width: 92px; }
+.g-whoami-pick img { width: 64px; height: 64px; object-fit: cover; filter: grayscale(.6); }
+.g-whoami-pick small { font: 10px/1.2 var(--mono); color: var(--ink); text-align: center; }
+.g-whoami-pick.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.g-whoami-pick.on img { filter: none; }
+.g-staff { margin: 0 auto 10px; width: 112px; background: #fff; padding: 4px 4px 2px; box-shadow: 0 2px 6px rgba(0,0,0,.3); transform: rotate(2deg); }
+.g-staff img { width: 100%; display: block; filter: grayscale(.85) sepia(.25); }
+.g-staff figcaption { font: 9.5px/1.25 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: #4a4438; padding: 3px 0 1px; }

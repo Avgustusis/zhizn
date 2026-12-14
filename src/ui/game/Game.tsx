@@ -218,7 +218,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   const cover = (seat: number, what?: string) => (
     <div className="g-root"><div className="g-screen g-dark">
       {s.phase !== 'подготовка' && <Clock s={s} />}
-      <Handover s={s} name={s.players[seat]?.name ?? s.config.seats[seat]?.name ?? ''} {...(what ? { what } : {})} onOpen={() => setOpenSeat(seat)} />
+      <Handover s={s} seat={seat} name={s.players[seat]?.name ?? s.config.seats[seat]?.name ?? ''} {...(what ? { what } : {})} onOpen={() => setOpenSeat(seat)} />
       <button className="g-menu-btn" onClick={() => setMenu(true)} aria-label="меню">☰</button>
       {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(e.pending)} />}
     </div></div>

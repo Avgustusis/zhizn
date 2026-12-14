@@ -10,6 +10,7 @@ import { PRESETS, type Preset } from '../../engine/presets.ts'
 import type { GameConfig, SeatConfig } from '../../engine/types.ts'
 import { SEGMENTS } from '../../data/schema.ts'
 import { artUrl, portraitOf } from './art.ts'
+import { STARTERS } from './staff.ts'
 import { splitName } from './content.ts'
 
 /** Сводка сохранённой партии — для папки: кто за столом, режим, круг, год Счёта, когда сохранено. */
@@ -40,7 +41,7 @@ function OpenCase({ info, onResume, onDiscard }: { info: SavedInfo; onResume: ()
 
 const AI_LEVELS: [NonNullable<SeatConfig['ai']>, string][] = [['easy', 'Легко'], ['normal', 'Нормально'], ['hard', 'Сложно']]
 const randomArchetype = () => ARCHETYPES[Math.floor(Math.random() * ARCHETYPES.length)].id
-const aiSeat = (): SeatConfig => ({ name: bureauName(), ai: 'normal', archetype: randomArchetype() })
+const aiSeat = (): SeatConfig => ({ name: bureauName(), ai: 'normal', archetype: randomArchetype(), inspector: Math.random() < 0.5 ? 'ж' : 'м' })
 
 export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: GameConfig) => void; onResume: () => void; onDiscard: () => void; saved?: SavedInfo }) {
   const [seats, setSeats] = useState<SeatConfig[]>(() => [{ name: '' }, aiSeat()])
@@ -77,12 +78,14 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const humans = seats.filter((x) => !x.ai).length
-  const ready = war ? !!seats[0]?.name.trim() && typing === null : humans > 0 && seats.every((x) => x.name.trim()) && typing === null
+  // «Кто вы?» — у каждого человека за столом выбран портрет служащего Бюро (14.12).
+  const chosen = (war ? seats.slice(0, 1) : seats).every((x) => x.ai || x.inspector)
+  const ready = chosen && (war ? !!seats[0]?.name.trim() && typing === null : humans > 0 && seats.every((x) => x.name.trim()) && typing === null)
   const sign = () => {
     if (!ready || signed) return
     setSigned(true)
     const config: GameConfig = war
-      ? { span: 'one', start: 'dice', seed, seats: [{ name: seats[0].name.trim() }], scenario: 'война', preset }
+      ? { span: 'one', start: 'dice', seed, seats: [{ name: seats[0].name.trim(), ...(seats[0].inspector ? { inspector: seats[0].inspector } : {}) }], scenario: 'война', preset }
       : { span: 'one', start, seed, seats: seats.map((x) => ({ ...x, name: x.name.trim() })), ...(rich ? { pace: 'насыщенная' as const } : {}) }
     window.setTimeout(() => onStart(config), 650)
   }
@@ -106,8 +109,18 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
                 <button className="g-chip" onClick={() => typeName(i)}>Случайно</button>
                 <input className="g-seat-input" value={t.name} onChange={(ev) => setSeat(i, { name: ev.target.value })} aria-label="позывной вручную" placeholder="или вписать от руки" />
               </div>
+              {!t.ai && (
+                <div className="g-whoami" role="radiogroup" aria-label="Кто вы?">
+                  <span className="g-whoami-q">Кто вы?</span>
+                  {STARTERS.map((x) => (
+                    <button key={x.sex} role="radio" aria-checked={t.inspector === x.sex} className={'g-whoami-pick' + (t.inspector === x.sex ? ' on' : '')} onClick={() => setSeat(i, { inspector: x.sex })}>
+                      <img src={artUrl(x.img)} alt="" /><small>{x.title}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
               {!war && <div className="g-seat-row">
-                <select value={t.ai ?? ''} onChange={(ev) => setSeat(i, { ai: (ev.target.value || undefined) as SeatConfig['ai'], ...(ev.target.value && !t.archetype ? { archetype: randomArchetype() } : {}) })}>
+                <select value={t.ai ?? ''} onChange={(ev) => setSeat(i, { ai: (ev.target.value || undefined) as SeatConfig['ai'], ...(ev.target.value && !t.archetype ? { archetype: randomArchetype() } : {}), ...(ev.target.value && !t.inspector ? { inspector: Math.random() < 0.5 ? 'ж' as const : 'м' as const } : {}) })}>
                   <option value="">Человек</option>
                   {AI_LEVELS.map(([id, label]) => <option key={id} value={id}>ИИ · {label}</option>)}
                 </select>
@@ -131,6 +144,7 @@ export function Setup({ onStart, onResume, onDiscard, saved }: { onStart: (c: Ga
           </div>
         )}
         {!war && humans === 0 && <p className="g-warn">Нужен хотя бы один человек за столом.</p>}
+        {!chosen && <p className="g-warn">Каждому человеку за столом — ответить «Кто вы?»: портрет служащего Бюро на обложке дела.</p>}
 
         <h2 className="g-form-h">Порядок эпохи</h2>
         <div className="g-modes">

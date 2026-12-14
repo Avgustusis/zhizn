@@ -10,6 +10,7 @@ import { azbukaUrl } from './lore.ts'
 import { Maps } from './Maps.tsx'
 import { Vestnik } from './Vestnik.tsx'
 import { Vinyl } from './Vinyl.tsx'
+import type { Staff } from './staff.ts'
 import { CULTURES } from '../../data/schema.ts'
 
 type Shelf = 'письмо' | 'азбука' | 'вестник' | 'карты' | 'пластинки' | 'правила'
@@ -91,6 +92,8 @@ function Book({ id }: { id: 'письмо' | 'правила' }) {
   const [open, setOpen] = useState<number | undefined>()
   const [failed, setFailed] = useState(false)
   useEffect(() => { if (!chapters) loadBook(id).then(setChapters, () => setFailed(true)) }, [chapters, id])
+  // Новая глава — с начала (Август, 14.12: «перекидывало на конец следующего письма»): шкаф прокручивается к шапке.
+  useEffect(() => { if (open !== undefined) document.querySelector('.g-bu')?.scrollIntoView({ block: 'start' }) }, [open])
   if (failed) return <p className="mk-muted">{id === 'письмо' ? 'Письмо' : 'Пособие'} не загрузилось. Проверь связь и открой полку ещё раз.</p>
   if (!chapters) return <p className="mk-muted">Достаю папку из ящика…</p>
   if (open === undefined && id === 'правила') {
@@ -141,12 +144,16 @@ function Azbuka() {
 }
 
 /** Шкаф Бюро: общий для всех, кто держит телефон. */
-export function Bureau() {
+export function Bureau({ staff }: { staff?: Staff | undefined }) {
   const [shelf, setShelf] = useState<Shelf>('письмо')
   return (
     <div className="g-bu">
       <header className="g-bu-head">
-        <p className="mk-form">Бюро переписи · шкаф Генерального инспектора</p>
+        <div className="g-bu-id">
+          <p className="mk-form">Бюро переписи · шкаф Генерального инспектора</p>
+          {/* Служебное удостоверение того, кто открыл дело: портрет растёт с выслугой (staff.ts, 14.12). */}
+          {staff && <figure className="g-bu-badge"><img src={artUrl(staff.img)} alt="" /><figcaption>{staff.title}</figcaption></figure>}
+        </div>
         <div className="g-bu-shelves" role="tablist">{SHELVES.map(([id, label]) => <button key={id} role="tab" aria-selected={shelf === id} className={shelf === id ? 'on' : ''} onClick={() => setShelf(id)}>{label}</button>)}</div>
       </header>
       {shelf === 'письмо' && <Book key="письмо" id="письмо" />}

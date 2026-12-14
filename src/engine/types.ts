@@ -310,7 +310,11 @@ export interface EntrySnap {
  * Место за столом. name — псевдоним («№ 522040 «Савант»»). ai — уровень ИИ («easy», «normal», «hard»;
  * «simple» — простой ИИ для проверки правил); нет — человек. archetype — характер ИИ (src/engine/ai/persona.ts).
  */
-export interface SeatConfig { name: string; ai?: 'simple' | 'easy' | 'normal' | 'hard'; archetype?: string; born?: number }
+export interface SeatConfig {
+  name: string; ai?: 'simple' | 'easy' | 'normal' | 'hard'; archetype?: string; born?: number
+  /** Служащий Бюро за этим местом (бланк начала, «Кто вы?», 14.12): только для экрана — портрет на обложке дела. */
+  inspector?: 'ж' | 'м'
+}
 export interface GameConfig {
   span: Span
   start?: Start

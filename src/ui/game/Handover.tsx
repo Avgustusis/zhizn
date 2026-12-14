@@ -8,6 +8,7 @@ import type { GameState, Player } from '../../engine/types.ts'
 import { ARCHETYPES } from '../../engine/ai/persona.ts'
 import { artUrl, portraitOf } from './art.ts'
 import { signed, splitName } from './content.ts'
+import { staffOf } from './staff.ts'
 
 function Face({ s, p }: { s: GameState; p: Player }) {
   const { no, call } = splitName(p.name)
@@ -28,8 +29,9 @@ function Face({ s, p }: { s: GameState; p: Player }) {
 }
 
 /** Обложка дела того, кому передают телефон. what — зачем открывают: ход или «Метрика». */
-export function Handover({ s, name, what, onOpen }: { s: GameState; name: string; what?: string; onOpen: () => void }) {
+export function Handover({ s, seat, name, what, onOpen }: { s: GameState; seat: number; name: string; what?: string; onOpen: () => void }) {
   const { no, call } = splitName(name)
+  const staff = staffOf(s, seat)
   return (
     <div className="g-handover">
       <div className="mk-cover">
@@ -38,6 +40,7 @@ export function Handover({ s, name, what, onOpen }: { s: GameState; name: string
         {no && <p className="mk-cover-no">№ {no}</p>}
         <p className="mk-call">«{call}»</p>
         <span className="mk-grif">Для служебного<br />пользования</span>
+        {staff && <figure className="g-staff"><img src={artUrl(staff.img)} alt={staff.title} /><figcaption>{staff.title}</figcaption></figure>}
         <p className="mk-cover-pass">Передайте телефон {no ? `инспектору № ${no}` : `инспектору «${call}»`}{what ? ` — ${what}` : ''}</p>
         <button className="mk-main" onClick={onOpen}>«{call}»: открыть дело</button>
       </div>

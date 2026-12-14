@@ -13,6 +13,7 @@ import { describe } from '../log.ts'
 import { Rich } from '../Rich.tsx'
 import { glyphText } from '../text.ts'
 import { artUrl, countryColor, countryShort, itemLook, portraitOf, stampLines, type DocKind } from './art.ts'
+import { staffOf } from './staff.ts'
 import { lastMove } from './beats.ts'
 import { content, signed, splitName, yearOf } from './content.ts'
 import { roundsPerWorldTurnOf, totalRounds } from '../../engine/pace.ts'
@@ -158,7 +159,7 @@ export function Dossier({ e, p, own }: { e: Engine; p: Player; own: boolean }) {
         {shown === 'паспорт' && <Passport e={e} p={p} />}
         {shown === 'смысл' && own && <Meaning e={e} p={p} />}
         {shown === 'мир' && <Paper s={e.state} country={p.country} seat={p.seat} year={yearOf(p)} />}
-        {shown === 'бюро' && <Bureau />}
+        {shown === 'бюро' && <Bureau staff={own ? staffOf(e.state, p.seat) : undefined} />}
       </div>
     </section>
   )
