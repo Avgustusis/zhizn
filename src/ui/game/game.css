@@ -456,3 +456,34 @@
 .g-card-trumps b { display: block; font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #8a6a1f; }
 .g-card-trumps p { margin: 2px 0 0; }
 .g-card-trumps small { color: var(--muted); }
+
+/* ── Этап 7г: передача хода закрытой папкой и «Итог мира» ─────────────── */
+.g-handover { flex: 1; overflow: auto; padding-bottom: 10px; background: linear-gradient(rgba(23,22,27,.55), rgba(23,22,27,.92)); }
+.g-handover .mk-cover { max-width: 420px; margin-left: auto; margin-right: auto; }
+.g-handover .mk-others { max-width: 460px; margin: 0 auto; }
+.g-handover .mk-face .mk-ai { margin-left: 2px; }
+.g-face-dead { opacity: .6; }
+.g-epoch .g-form-title { margin-bottom: 4px; }
+.g-epoch-quote { margin: 4px 0 10px; padding: 6px 10px; border-left: 3px solid var(--red); font: italic 15px/1.4 var(--serif); color: #3b362d; background: rgba(0,0,0,.03); }
+.g-epoch-index { font: 13px var(--mono); margin: 0 0 8px; }
+.g-epoch-index b { font-size: 16px; }
+.g-epoch-index span { color: var(--muted); }
+.g-epoch-lines { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.g-epoch-lines td { padding: 4px 4px; border-bottom: 1px dotted #c9c0ad; vertical-align: top; }
+.g-epoch-lines td:nth-child(2) { font: 12px var(--mono); white-space: nowrap; color: var(--muted); }
+.g-epoch-lines td:last-child { font: 600 13px var(--mono); text-align: right; white-space: nowrap; }
+.g-epoch-lines td.up { color: #2f6b3a; }
+.g-epoch-lines td.down { color: var(--red); }
+.g-epoch-lives { list-style: none; padding: 0; margin: 0; }
+.g-epoch-lives li { display: flex; gap: 9px; align-items: center; padding: 6px 0; border-bottom: 1px dotted #c9c0ad; }
+.g-epoch-lives li.first { background: rgba(201,161,59,.12); }
+.g-epoch-lives img { width: 46px; height: 46px; object-fit: cover; flex: none; filter: grayscale(.8) sepia(.25); }
+.g-epoch-lives div { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 14px; }
+.g-epoch-lives small { color: #4a4438; font-size: 12px; }
+.g-epoch-lives .mk-ai { margin-left: 6px; }
+.g-epoch-hap { font: 700 22px var(--mono); min-width: 32px; text-align: right; }
+.g-epoch-countries { list-style: none; padding: 0; margin: 0 0 8px; }
+.g-epoch-countries li { border-left: 5px solid; padding: 3px 0 3px 8px; margin-bottom: 5px; font-size: 14px; }
+.g-epoch-countries small { display: block; color: var(--muted); font-size: 12px; }
+.g-epoch-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.g-epoch-who .mk-ai { margin-left: 0; }

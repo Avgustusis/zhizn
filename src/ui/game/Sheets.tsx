@@ -631,15 +631,3 @@ export function DebugMenu({ s, onClose, items }: { s: GameState; onClose: () => 
   )
 }
 
-export function GameOver({ s, onNew, onLook }: { s: GameState; onNew: () => void; onLook: () => void }) {
-  const ranking = [...s.players].sort((a, b) => b.happiness - a.happiness || (b.death?.round ?? 999) - (a.death?.round ?? 999))
-  return (
-    <div className="g-overlay"><article className="g-form g-ask">
-      <p className="mk-form">Летопись мира · итог эпохи</p>
-      <h2 className="g-form-title">Партия окончена</h2>
-      <ol className="g-ranking">{ranking.map((p) => <li key={p.seat}><b>«{splitName(p.name).call}»</b> — счастье {p.happiness}{p.alive ? '' : ` · умер: ${p.death?.cause}`}</li>)}</ol>
-      <p className="g-small">Страница учебника «Итог мира» — на следующем этапе (5б, пункт 5).</p>
-      <div className="g-sign"><button className="mk-main" onClick={onNew}>Новая партия</button><button className="g-chip" onClick={onLook}>Посмотреть дело</button></div>
-    </article></div>
-  )
-}
