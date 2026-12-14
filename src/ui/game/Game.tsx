@@ -242,7 +242,11 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   // Кому сейчас нужен телефон: чей лист на столе или кого спрашивает движок. Пока ходят ИИ, открытым остаётся дело того,
   // у кого телефон.
   const need = (table !== undefined && human(e, table) ? s.players[table] : undefined) ?? reqPlayer
-  const me = need ?? (openSeat !== undefined ? s.players[openSeat] : undefined) ?? (human(e, s.current) ? s.players[s.current] : undefined) ?? humans[0] ?? s.players[0]
+  // Телефон нужен другому человеку — обложка его дела слоем поверх стола; под ней остаётся дело того, у кого телефон,
+  // а радио внизу не гаснет и не перенастраивается (Август, 14.12: «радио похерилось»).
+  const covering = multi && need && need.seat !== openSeat && !e.over && metrika ? need.seat : undefined
+  const holder = covering !== undefined && openSeat !== undefined ? s.players[openSeat] : undefined
+  const me = holder ?? need ?? (openSeat !== undefined ? s.players[openSeat] : undefined) ?? (human(e, s.current) ? s.players[s.current] : undefined) ?? humans[0] ?? s.players[0]
   if (!metrika && humans.length) {
     const firstTurn = s.log.findIndex((ev) => ev.t === 'ход')
     const who = humans[Math.min(accepted, humans.length - 1)]
@@ -254,7 +258,6 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     return <div className="g-root"><div className="g-screen g-dark"><Metrika key={who.seat} e={e} p={who} onAccept={accept} /></div></div>
   }
   // «Метрики» приняты — дальше между людьми дело закрыто, пока телефон не у того, чей ход.
-  if (multi && need && need.seat !== openSeat && !e.over) return cover(need.seat, 'ход')
 
   // Вопрос с меткой карты, которой нет в колодах (выбор внутри действия рынка — «Семья», «Путешествие»; свойство предмета), — бланком.
   const mode = askNow(v, req, (id) => !!cardById(id))
@@ -274,7 +277,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     ? { at: s.log.length, end: s.log.length, ev: { t: 'карта', p: req.player, id: req.card, title: pendingCard.title, deck: deckOfId(req.card) } as CardEv }
     : undefined
   return (
-    <div className="g-root">
+    <div className={'g-root' + (covering !== undefined ? ' g-covering' : '')}>
       <div className="g-screen">
         <div className="mk-screen">
           <Clock s={s} mine={me?.country} year={me ? yearOf(me) : undefined} />
@@ -308,6 +311,12 @@ export default function Game({ onExit }: { onExit?: () => void }) {
           </TrayContext.Provider>
           {mode === 'form' && req && (isMarket(req) || isMeetPick(req) ? <MarketForm s={s} g={e.g} req={req} onAnswer={answer} /> : isFrontOrder(req) ? <FrontOrders s={s} req={req} onAnswer={answer} /> : <AskForm s={s} req={req} onAnswer={answer} />)}
           {e.over && !looking && !v.card && !v.notice && !v.roll && !v.move && (s.config.scenario === 'война' ? <WarResult s={s} onNew={quit} onLook={() => setLooking(true)} /> : <WorldSummary s={s} onNew={quit} onLook={() => setLooking(true)} />)}
+          {covering !== undefined && (
+            <div className="g-cover-layer">
+              <Clock s={s} />
+              <Handover s={s} seat={covering} name={s.players[covering]?.name ?? ''} what="ход" onOpen={() => setOpenSeat(covering)} />
+            </div>
+          )}
           {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
           {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
         </div>

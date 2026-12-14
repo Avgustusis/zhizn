@@ -256,7 +256,6 @@
 .g-vs-script a { display: block; background: #FBF8F1; border: 1px solid #D3C9B4; padding: 8px; }
 .g-vs-script img { display: block; width: 100%; height: auto; }
 .g-vs-script figcaption { font: 10px var(--mono); color: #6a6a72; text-align: center; margin-top: 4px; }
-.g-vs-hint { font: 13px/1.4 var(--serif); color: #4a463e; }
 .g-vs-cover { background: #F6F2E8; border: 1px solid #D3C9B4; box-shadow: 0 1px 3px rgba(0,0,0,.12); padding: 12px 14px; margin-top: 10px; text-align: center; }
 .g-vs-mast-top { display: flex; justify-content: space-between; gap: 8px; font: 8px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #4a463e; margin: 0; text-align: left; }
 .g-vs-mast { border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); margin: 6px 0 0; padding: 8px 0 6px; font: 400 clamp(15px, 5.2vw, 28px)/1.1 var(--serif); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }

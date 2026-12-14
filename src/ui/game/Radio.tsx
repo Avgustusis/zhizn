@@ -27,7 +27,7 @@ function loadKnobs(seed: number): Knobs {
   } catch { return { seats: {} } }
 }
 
-function useKnob(seed: number, seat: number): { knob: Knob; set: (k: Knob) => void; shared: boolean; share: (on: boolean) => void } {
+function useKnob(seed: number, seat: number): { knob: Knob; set: (k: Knob) => void; shared: boolean; share: (on: boolean, now?: Knob) => void } {
   const [all, setAll] = useState(() => loadKnobs(seed))
   const save = (next: Knobs) => {
     setAll(next)
@@ -38,8 +38,10 @@ function useKnob(seed: number, seat: number): { knob: Knob; set: (k: Knob) => vo
     knob: all.seats[at] ?? {},
     set: (k) => save({ ...all, seats: { ...all.seats, [at]: k } }),
     shared: !!all.shared,
-    // Одна на всех: начинаем с той станции, что играет у этого игрока.
-    share: (on) => save({ shared: on, seats: on ? { ...all.seats, [COMMON]: all.seats[seat] ?? {} } : all.seats }),
+    // Одна на всех: запоминаем ту станцию, что играет сейчас, — даже если её не выбирали на шкале, а она играла «по
+    // умолчанию» (станция страны этого игрока). Иначе общая волна пустая и у каждого играет станция его страны —
+    // радио перескакивало при каждой передаче хода (Август, 14.12).
+    share: (on, now) => save({ shared: on, seats: on ? { ...all.seats, [COMMON]: { ...(all.seats[seat] ?? {}), ...now } } : all.seats }),
   }
 }
 
@@ -299,7 +301,7 @@ export function Radio({ s, p: shown, humans = 1 }: { s: GameState; p: Player; hu
       {dial && (
         <Dial
           t={t} st={st} off={off} tale={s.config.start === 'tale'} track={music.track} hasMusic={music.has}
-          shared={humans > 1 ? shared : undefined} onShare={share}
+          shared={humans > 1 ? shared : undefined} onShare={(on) => share(on, { ...(st ? { code: st.code } : {}), off })}
           onPick={(code) => setKnob({ code, off: false })}
           onPower={() => setKnob({ ...knob, off: !off })}
           onClose={() => setDial(false)}

@@ -6,7 +6,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { artUrl } from './art.ts'
 import { inline } from './letter.ts'
-import { azbukaUrl } from './lore.ts'
 import { useScripts } from './scriptsData.ts'
 import { fitUnit, pageSvg, parseArticles, typeset, type Article } from './typeset.ts'
 import { ACCENT, GEN, INK, parseVestnik, type VBlock, type VPage } from './vestnik.ts'
@@ -82,7 +81,6 @@ function ScriptPages({ article }: { article: Article }) {
           <figcaption>{pages.length > 1 ? `страница ${i + 1} из ${pages.length}` : ''}</figcaption>
         </figure>
       ))}
-      <p className="g-vs-hint">Знаки читаются по «Азбуке семи письменностей»: <a href={azbukaUrl(CULTURES.indexOf(article.culture) + 1)} target="_blank" rel="noopener">страница «{article.culture}»</a>. Заглавных букв и знаков препинания в письменностях нет: название и разделы выделены цветом.</p>
     </>
   )
 }

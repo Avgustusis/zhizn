@@ -34,5 +34,7 @@ describe('служащий Бюро на обложке дела (14.12)', () =>
     expect(staffOf(s, 1)).toBeUndefined()
     const front = { ...s, players: [{ seat: 0, inst: { kind: 'фронт' } }] } as unknown as import('../src/engine/types.ts').GameState
     expect(staffOf(front, 0)).toMatchObject({ step: 7, img: 'portraits/bureau/07-f' })
+    const illegal = { ...s, players: [{ seat: 0, items: [{ name: 'Без документов' }] }] } as unknown as import('../src/engine/types.ts').GameState
+    expect(staffOf(illegal, 0)).toMatchObject({ step: 8, title: 'Агент разведывательно-диверсионной группы' })
   })
 })
