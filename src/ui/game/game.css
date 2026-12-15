@@ -498,7 +498,12 @@
 .g-staff { margin: 0 auto 10px; width: 112px; background: #fff; padding: 4px 4px 2px; box-shadow: 0 2px 6px rgba(0,0,0,.3); transform: rotate(2deg); }
 .g-staff img { width: 100%; display: block; filter: grayscale(.85) sepia(.25); }
 .g-staff figcaption { font: 9.5px/1.25 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: #4a4438; padding: 3px 0 1px; }
-/* Обложка передачи хода — слоем поверх стола: внизу остаётся радио (и ☰), кнопки хода спрятаны (14.12). */
-.g-cover-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 70; display: flex; flex-direction: column; background: #17161b; overflow: auto; padding-bottom: 140px; }
-.g-covering .mk-bottom { position: relative; z-index: 75; }
-.g-covering .mk-actions > :not([aria-label="меню"]), .g-covering .g-move { visibility: hidden; }
+/* Обложка передачи хода — слоем поверх стола: прокручивается; внизу в одну строку радио и ☰, кнопки хода и строка
+   последнего хода спрятаны — обложке больше места (14–15.12). Меню — выше обложки. */
+.g-cover-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 70; display: flex; flex-direction: column; background: #17161b; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 84px; }
+.g-cover-layer > * { flex: none; }
+.g-covering .mk-bottom { position: relative; z-index: 75; display: flex; align-items: center; gap: 8px; }
+.g-covering .g-move, .g-covering .mk-actions > :not([aria-label="меню"]) { display: none; }
+.g-covering .mk-bottom .g-radio { flex: 1 1 auto; min-width: 0; margin: 0; }
+.g-covering .mk-actions { flex: none; margin: 0; }
+.g-menu-layer { z-index: 90; }

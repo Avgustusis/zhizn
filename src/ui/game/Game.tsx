@@ -217,8 +217,11 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   /** Обложка дела того, кому передают телефон. */
   const cover = (seat: number, what?: string) => (
     <div className="g-root"><div className="g-screen g-dark">
-      {s.phase !== 'подготовка' && <Clock s={s} />}
-      <Handover s={s} seat={seat} name={s.players[seat]?.name ?? s.config.seats[seat]?.name ?? ''} {...(what ? { what } : {})} onOpen={() => setOpenSeat(seat)} />
+      {/* Тот же прокручиваемый слой, что у обложки хода: обложка с лицевыми сторонами длиннее экрана. */}
+      <div className="g-cover-layer">
+        {s.phase !== 'подготовка' && <Clock s={s} />}
+        <Handover s={s} seat={seat} name={s.players[seat]?.name ?? s.config.seats[seat]?.name ?? ''} {...(what ? { what } : {})} onOpen={() => setOpenSeat(seat)} />
+      </div>
       <button className="g-menu-btn" onClick={() => setMenu(true)} aria-label="меню">☰</button>
       {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(e.pending)} />}
     </div></div>

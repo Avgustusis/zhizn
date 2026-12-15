@@ -621,7 +621,7 @@ export function NoticeSlip({ s, notice, onClose, hideFrom }: { s: GameState; not
 
 export function DebugMenu({ s, onClose, items }: { s: GameState; onClose: () => void; items: [string, () => void, boolean?][] }) {
   return (
-    <div className="g-overlay" onClick={onClose}>
+    <div className="g-overlay g-menu-layer" onClick={onClose}>
       <div className="g-menu" onClick={(ev) => ev.stopPropagation()}>
         <p className="mk-form">Меню · для отладки</p>
         {items.filter(([, , hide]) => !hide).map(([label, fn]) => <button key={label} onClick={() => { onClose(); fn() }}>{label}</button>)}

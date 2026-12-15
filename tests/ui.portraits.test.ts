@@ -24,13 +24,17 @@ describe('портрет в деле по возрасту и классу (Ав
 })
 
 describe('служащий Бюро на обложке дела (14.12)', () => {
-  it('служба растёт с мировыми часами до главного инспектора страны; на фронте — боец ударной группы; без выбора — нет портрета', async () => {
+  it('одна жизнь: отрезки 1–3 — переписчик улиц, 4–6 — старший переписчик; в «Роде» вторая жизнь — 3–4, третья — 5–6', async () => {
     const { staffOf, staffStep } = await import('../src/ui/game/staff.ts')
-    const s = { worldTurns: 0, config: { span: 'one', seats: [{ name: 'А', inspector: 'ж' }, { name: 'Б' }] }, players: [{ seat: 0 }, { seat: 1 }] } as unknown as import('../src/engine/types.ts').GameState
-    const steps = Array.from({ length: 11 }, (_, wt) => staffStep({ ...s, worldTurns: wt }))
-    expect(steps).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5])
+    type S = import('../src/engine/types.ts').GameState
+    const s = { worldTurns: 0, config: { span: 'one', seats: [{ name: 'А', inspector: 'ж' }, { name: 'Б' }] }, players: [{ seat: 0, seg: 0, gen: 1 }, { seat: 1 }] } as unknown as S
+    const at = (seg: number, gen = 1, span = 'one') => staffStep({ ...s, config: { ...s.config, span }, players: [{ seat: 0, seg, gen }] } as unknown as S, 0)
+    expect([0, 1, 2, 3, 4, 5].map((seg) => at(seg))).toEqual([1, 1, 1, 2, 2, 2])
+    // В одной жизни поколений нет: второй и дальше не растёт.
+    expect(at(5, 2)).toBe(2)
+    expect([[0, 2], [4, 2], [1, 3], [5, 3], [5, 4]].map(([seg, gen]) => at(seg, gen, 'lineage'))).toEqual([3, 4, 5, 6, 6])
     expect(staffOf(s, 0)).toEqual({ step: 1, img: 'portraits/bureau/01-f', title: 'Переписчица улиц' })
-    expect(staffOf({ ...s, worldTurns: 8 }, 0)?.title).toBe('Главный инспектор страны')
+    expect(staffOf({ ...s, players: [{ seat: 0, seg: 4, gen: 1 }] } as unknown as S, 0)?.title).toBe('Старшая переписчица участка')
     expect(staffOf(s, 1)).toBeUndefined()
     const front = { ...s, players: [{ seat: 0, inst: { kind: 'фронт' } }] } as unknown as import('../src/engine/types.ts').GameState
     expect(staffOf(front, 0)).toMatchObject({ step: 7, img: 'portraits/bureau/07-f' })
