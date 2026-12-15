@@ -196,6 +196,12 @@ export function tunerOf(s: GameState, p: Player): Tuner {
   return { home, rows, locked, rule }
 }
 
+/**
+ * «Одна станция на всех» (Август, 08.12 и 15.12): приёмник один на стол, и при смене игрока не переключается вовсе —
+ * даже если в стране нового героя эту станцию глушат или её строя там нет. Станция не выбрана — станция страны героя.
+ */
+export const tunedShared = (t: Tuner, code: string | undefined): Station | undefined => DIAL.find((st) => st.code === code) ?? t.home
+
 /** На какой станции приёмник: выбор героя, если она ловится; иначе (переворот, переезд, диктатура) — станция его страны. */
 export function tuned(t: Tuner, code: string | undefined): Station | undefined {
   const row = t.rows.find((r) => r.st.code === code)

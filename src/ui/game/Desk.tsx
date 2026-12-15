@@ -1,6 +1,6 @@
 /**
  * Стол Генерального инспектора (этап 5б-2): мировые часы, личное дело (Дело, Предметы, Паспорт, Смысл, Мир, Журнал, Бюро),
- * «Метрика» рождения (радио «Общая волна» — Radio.tsx). Вид — макет 5а (src/ui/mock), данные — состояние движка.
+ * заведение личного дела при рождении (радио «Общая волна» — Radio.tsx). Вид — макет 5а (src/ui/mock), данные — состояние движка.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CHAR_AXES, CULTURE_AXES, SEGMENTS, STATS } from '../../data/schema.ts'
@@ -344,7 +344,10 @@ export function MoveStrip({ s, p }: { s: GameState; p: Player }) {
   return <p className="g-move">Ход: <DieChip die={6} value={m.die} /> → {m.seg}{m.n ? `, клетка ${m.n}` : ''}{m.type ? ` · ${m.type}` : ''}</p>
 }
 
-/** «Метрика» (форма М-3): снимок семьи на день рождения героя — показывается один раз в начале партии. */
+/**
+ * Заведение личного дела (форма Ж-1): снимок семьи на день рождения героя — один раз в начале партии. До 15.12 звалось
+ * «Метрикой М-3»; в книге «Метрика» — бланк на ребёнка, а герой при рождении получает Личное дело Ж-1 (соавтор, 15.12).
+ */
 export function Metrika({ e, p, onAccept }: { e: Engine; p: Player; onAccept: () => void }) {
   const s = e.state
   const c = s.world.countries[p.birthCountry]
@@ -358,10 +361,10 @@ export function Metrika({ e, p, onAccept }: { e: Engine; p: Player; onAccept: ()
     <div className="g-setup">
       <article className="g-form g-metrika">
         <div className="mk-sheet-head">
-          <span className="mk-form">Бюро переписи · форма М-3</span>
-          <span className="mk-stamp-open">Запись<br />внесена</span>
+          <span className="mk-form">Бюро переписи · форма Ж-1</span>
+          <span className="mk-stamp-open">Дело<br />заведено</span>
         </div>
-        <h1 className="g-form-title">Метрика</h1>
+        <h1 className="g-form-title">Личное дело</h1>
         {name.no && <p className="mk-no">№ {name.no}</p>}
         <p className="mk-call">«{name.call}»</p>
         <div className="mk-id">

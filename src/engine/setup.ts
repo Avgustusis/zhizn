@@ -135,12 +135,14 @@ function scale(g: G, bounds: number[], adv = 0): number {
   return bounds.findIndex((hi) => sum <= hi) - 3
 }
 
-/** Раса и культура по составу страны: d10, 9–10 — случайное меньшинство. */
+/**
+ * Раса и культура по составу страны — два отдельных d10, как в книге (§ 1, соавтор 14.12): 1–8 — основная (при двух
+ * основных 1–4 / 5–8, при трёх — поровну), 9–10 — меньшинство этого рода, если оно в стране есть.
+ */
 function origin(g: G, c: Country): { race: Race; culture: Culture } {
-  const race = pick(g, c.mainRaces)
-  const culture = pick(g, c.mainCultures)
-  const minorities = [...c.minorityRaces.map((r) => ({ race: r })), ...c.minorityCultures.map((k) => ({ culture: k }))]
-  if (die(g, 10) >= g.c.tables.birth.minorityFrom && minorities.length) return { race, culture, ...pick(g, minorities) }
+  const from = g.c.tables.birth.minorityFrom
+  const race = die(g, 10) >= from && c.minorityRaces.length ? pick(g, c.minorityRaces) : pick(g, c.mainRaces)
+  const culture = die(g, 10) >= from && c.minorityCultures.length ? pick(g, c.minorityCultures) : pick(g, c.mainCultures)
   return { race, culture }
 }
 

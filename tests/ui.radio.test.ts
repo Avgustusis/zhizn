@@ -4,7 +4,7 @@ import { loadContent } from '../src/data/content.ts'
 import { IDEOLOGIES } from '../src/data/schema.ts'
 import { Engine } from '../src/engine/engine.ts'
 import type { Ideo, Player } from '../src/engine/types.ts'
-import { bulletin, bureauNews, DIAL, entryPoint, jammedNews, msToHour, nextTrack, onAir, RADIO_ITEM, specialMoments, STATIONS, stationByCode, tracksOf, tuned, tunerOf } from '../src/ui/game/radio.ts'
+import { bulletin, bureauNews, DIAL, entryPoint, jammedNews, msToHour, nextTrack, onAir, RADIO_ITEM, specialMoments, STATIONS, stationByCode, tracksOf, tuned, tunedShared, tunerOf } from '../src/ui/game/radio.ts'
 import { beats, CIPHERS, MORSE, slotAt, toMorse } from '../src/ui/game/morse.ts'
 import { wires } from '../src/ui/game/world.ts'
 
@@ -86,6 +86,16 @@ describe('Радио (5в-4): что ловит приёмник — решен�
     expect(t.locked).toBe(false)
     expect(on(t.rows)).toEqual(['Вольница', 'Клептократия', 'Полицейское государство', 'Технократия'])
     expect(t.rule).toMatch(/под одеялом/)
+  })
+
+  it('«Одна станция на всех» (15.12): станция держится и там, где её глушат или где её строя нет; не выбрана — своя', () => {
+    const { e, p } = lab(['Полицейское государство', 'Технократия', 'Вольница', 'Клептократия', 'Технократия'])
+    const t = tunerOf(e.state, p)
+    expect(t.locked).toBe(true)
+    expect(tuned(t, 'techno')?.ideology).toBe('Полицейское государство')
+    expect(tunedShared(t, 'techno')?.code).toBe('techno')
+    expect(tunedShared(t, 'theo')?.code).toBe('theo')
+    expect(tunedShared(t, undefined)?.ideology).toBe('Полицейское государство')
   })
 
   it('«Сказка»: все десять станций всегда, даже в диктатуре', () => {

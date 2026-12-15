@@ -28,7 +28,7 @@ function Face({ s, p }: { s: GameState; p: Player }) {
   )
 }
 
-/** Обложка дела того, кому передают телефон. what — зачем открывают: ход или «Метрика». */
+/** Обложка дела того, кому передают телефон. what — зачем открывают: ход или заведение дела. */
 export function Handover({ s, seat, name, what, onOpen }: { s: GameState; seat: number; name: string; what?: string; onOpen: () => void }) {
   const { no, call } = splitName(name)
   const staff = staffOf(s, seat)

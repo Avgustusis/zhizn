@@ -1,6 +1,6 @@
 /**
  * Партия на телефоне (этап 5б): «стол Генерального инспектора», подключённый к движку.
- * Начало — бланк Бюро и «Метрика»; дальше стол: мировые часы, личное дело, радио, кнопка хода; поверх — карта листом,
+ * Начало — бланк Бюро и заведение личного дела; дальше стол: мировые часы, личное дело, радио, кнопка хода; поверх — карта листом,
  * бросок с разбором, бланки вопросов, окна «что вышло». Места ИИ ходят сами; их карты — только в журнале.
  * Пробная партия (Trial.tsx) остаётся отладочным экраном.
  */
@@ -98,7 +98,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   const [box, setBox] = useState<{ e: Engine | null }>({ e: null })
   const [saved, setSaved] = useState<Saved | null>(loadSaved)
   const [metrika, setMetrika] = useState(false)
-  /** Сколько людей за столом уже приняли «Метрику»: каждый получает свою. */
+  /** Сколько людей за столом уже приняли заведённое дело: каждый получает своё. */
   const [accepted, setAccepted] = useState(0)
   const [seen, setSeen] = useState(0)
   const [acks, setAcks] = useState<Set<number>>(() => new Set())
@@ -253,14 +253,14 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   if (!metrika && humans.length) {
     const firstTurn = s.log.findIndex((ev) => ev.t === 'ход')
     const who = humans[Math.min(accepted, humans.length - 1)]
-    if (multi && who.seat !== openSeat) return cover(who.seat, '«Метрика»')
+    if (multi && who.seat !== openSeat) return cover(who.seat, 'заведение дела')
     const accept = () => {
       if (accepted + 1 < humans.length) { setAccepted(accepted + 1); return }
       setMetrika(true); setSeen(firstTurn < 0 ? s.log.length : firstTurn)
     }
     return <div className="g-root"><div className="g-screen g-dark"><Metrika key={who.seat} e={e} p={who} onAccept={accept} /></div></div>
   }
-  // «Метрики» приняты — дальше между людьми дело закрыто, пока телефон не у того, чей ход.
+  // Дела приняты — дальше между людьми дело закрыто, пока телефон не у того, чей ход.
 
   // Вопрос с меткой карты, которой нет в колодах (выбор внутри действия рынка — «Семья», «Путешествие»; свойство предмета), — бланком.
   const mode = askNow(v, req, (id) => !!cardById(id))

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { GameState, Player } from '../../engine/types.ts'
 import { Air, audio, staticBurst, VOLUME } from './air.ts'
 import { toMorse, type Slot } from './morse.ts'
-import { bulletin, bureauNews, dialAt, entryPoint, jammedNews, msToHour, nextTrack, notePlayed, specialMoments, tracksOf, tuned, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
+import { bulletin, bureauNews, dialAt, entryPoint, jammedNews, msToHour, nextTrack, notePlayed, specialMoments, tracksOf, tuned, tunedShared, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
 import { hush } from './vinyl.ts'
 import { wires } from './world.ts'
 import './radio.css'
@@ -277,8 +277,11 @@ export function Radio({ s, p: shown, humans = 1 }: { s: GameState; p: Player; hu
   const p = s.players[useHeardSeat(shown.seat)] ?? shown
   const t = tunerOf(s, p)
   const { knob, set: setKnob, shared, share } = useKnob(s.config.seed, p.seat)
-  const st = tuned(t, knob.code)
+  const st = shared ? tunedShared(t, knob.code) : tuned(t, knob.code)
   const off = !!knob.off || !st
+  // Общая волна без станции (включили до 15.12 или играла «по умолчанию») — запоминаем играющую: иначе у каждого
+  // игрока заиграет станция его страны и радио перескочит на передаче хода.
+  useEffect(() => { if (shared && !knob.code && st) setKnob({ ...knob, code: st.code }) }, [shared, knob, st, setKnob])
   const hushed = useHushed()
   const music = useMusic(off ? undefined : st, hushed)
   useSpecial(s, p)
