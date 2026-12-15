@@ -24,15 +24,15 @@ describe('портрет в деле по возрасту и классу (Ав
 })
 
 describe('служащий Бюро на обложке дела (14.12)', () => {
-  it('одна жизнь: отрезки 1–3 — переписчик улиц, 4–6 — старший переписчик; в «Роде» вторая жизнь — 3–4, третья — 5–6', async () => {
+  it('«Быль»: только переписчик улиц (отрезки 1–3) и старший переписчик (4–6); «Сказка»: вторая жизнь — 3–4, третья — 5–6', async () => {
     const { staffOf, staffStep } = await import('../src/ui/game/staff.ts')
     type S = import('../src/engine/types.ts').GameState
     const s = { worldTurns: 0, config: { span: 'one', seats: [{ name: 'А', inspector: 'ж' }, { name: 'Б' }] }, players: [{ seat: 0, seg: 0, gen: 1 }, { seat: 1 }] } as unknown as S
-    const at = (seg: number, gen = 1, span = 'one') => staffStep({ ...s, config: { ...s.config, span }, players: [{ seat: 0, seg, gen }] } as unknown as S, 0)
+    const at = (seg: number, gen = 1, start = 'dice') => staffStep({ ...s, config: { ...s.config, start }, players: [{ seat: 0, seg, gen }] } as unknown as S, 0)
     expect([0, 1, 2, 3, 4, 5].map((seg) => at(seg))).toEqual([1, 1, 1, 2, 2, 2])
-    // В одной жизни поколений нет: второй и дальше не растёт.
-    expect(at(5, 2)).toBe(2)
-    expect([[0, 2], [4, 2], [1, 3], [5, 3], [5, 4]].map(([seg, gen]) => at(seg, gen, 'lineage'))).toEqual([3, 4, 5, 6, 6])
+    // «Быль», и «Родословная» тоже: выше старшего переписчика не растёт.
+    expect([at(5, 2), at(5, 3)]).toEqual([2, 2])
+    expect([[0, 1], [4, 1], [0, 2], [4, 2], [1, 3], [5, 3], [5, 4]].map(([seg, gen]) => at(seg, gen, 'tale'))).toEqual([1, 2, 3, 4, 5, 6, 6])
     expect(staffOf(s, 0)).toEqual({ step: 1, img: 'portraits/bureau/01-f', title: 'Переписчица улиц' })
     expect(staffOf({ ...s, players: [{ seat: 0, seg: 4, gen: 1 }] } as unknown as S, 0)?.title).toBe('Старшая переписчица участка')
     expect(staffOf(s, 1)).toBeUndefined()
