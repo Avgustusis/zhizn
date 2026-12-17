@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CULTURES } from '../src/data/schema.ts'
 import type { Culture } from '../src/engine/types.ts'
-import { MAPS, placesByCountry, type Places } from '../src/ui/game/maps.ts'
+import { MAPS, RANK, placesByCountry, type Places } from '../src/ui/game/maps.ts'
 import { parseArticles } from '../src/ui/game/typeset.ts'
 import { ACCENT, ACCENT_RIVER, ENGRAVINGS, parseVestnik } from '../src/ui/game/vestnik.ts'
 
@@ -81,5 +81,21 @@ describe('папка «Карты» (10.12)', () => {
     expect(list.filter((p) => p.kind.startsWith('Стойбище')).every((p) => p.culture === 'Сарды')).toBe(true)
     // По странам: столица первой.
     for (const [country, ps] of placesByCountry(places)) if (ps.some(([, p]) => p.kind === 'Столица')) expect(ps[0][1].kind, country).toBe('Столица')
+  })
+
+  it('типы пунктов с 16.12: городков и деревень нет, у пунктов держав — «Чем живут» и «Местное»', () => {
+    const list = Object.values(places)
+    const known = (kind: string) => RANK.includes(kind) || /^(Стойбище|Колония)|станция$/.test(kind)
+    for (const p of list) {
+      expect(known(p.kind), `${p.name}: ${p.kind}`).toBe(true)
+      if (['Столица', 'Город', 'ПГТ', 'Село'].includes(p.kind)) expect(p.facts.map((f) => f.k), p.name).toEqual(expect.arrayContaining(['Чем живут', 'Местное']))
+    }
+    const kind = (name: string) => list.find((p) => p.name === name)?.kind
+    expect([kind('Счётное'), kind('Межа'), kind('Нижние Плёсы'), kind('Литейный'), kind('Солёная Коса')]).toEqual(['Город', 'ПГТ', 'Село', 'ПГТ', 'Город'])
+    // Внутри страны: столица, города культуры, города, ПГТ, сёла, потом остальное.
+    for (const [country, ps] of placesByCountry(places)) {
+      const ranks = ps.map(([, p]) => { const i = RANK.indexOf(p.kind); return i < 0 ? RANK.length : i })
+      expect(ranks, country).toEqual([...ranks].sort((a, b) => a - b))
+    }
   })
 })

@@ -92,7 +92,7 @@ export function verdict(g: G, p: Player, m: Pick<Meaning, 'tags'>, id: string): 
 // ── Карты смысла ────────────────────────────────────────────────────────
 
 function setMeaning(g: G, p: Player, id: string, from: NonNullable<Player['meaning']>['from'], locked = false): void {
-  // Серость: Традиция — мягче (сценарий задан), Самовыражение — жёстче.
+  // Серость: Традиция или Порядок — мягче (сценарий задан), Самовыражение — жёстче; вместе с Порядком — 0.
   if (id === GREY && greyPsy(g, p)) { say(g, p, greyPsy(g, p) > 0 ? 'Серость мягче: сценарий жизни задан' : 'Серость жёстче: от тебя ждали, что найдёшь себя'); addParam(g, p, 'псих', greyPsy(g, p), newCtx('правило')) }
   // Старая карта возвращается под низ своей колоды.
   if (p.meaning) {

@@ -54,7 +54,7 @@ function PlaceMap({ map }: { map: MapSheet }) {
   return (
     <>
       <Sheet map={map} places={places} sel={sel} pick={pick} />
-      {places && (sel && places[sel] ? <Note p={places[sel]} /> : <p className="g-mp-hint">Коснись города, деревни или стойбища — появится справка Бюро переписи. Все места — списком ниже.</p>)}
+      {places && (sel && places[sel] ? <Note p={places[sel]} /> : <p className="g-mp-hint">Коснись города, посёлка или стойбища — появится справка Бюро переписи. Все места — списком ниже.</p>)}
       {map.legend && <img className="g-mp-legend" src={mapUrl(map.code, true)} alt="Обозначения" loading="lazy" />}
       {places && (
         <div className="g-mp-list">

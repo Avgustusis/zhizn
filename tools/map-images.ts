@@ -1,8 +1,14 @@
 /// <reference lib="dom" />
 /**
- * Папка «Карты» в шкафу Бюро (Август, 10.12): три карты артефакта «Жизнь — книга правил и карты» из выгрузок HTML.
- *   npx tsx tools/map-images.ts <папка с выгрузками>
- * В папке — «<…> - Карта политико-экономическая.html», «… географо-антропологическая.html», «… историко-военная.html».
+ * Папка «Карты» в шкафу Бюро (Август, 10.12): три карты артефакта «Жизнь — книга правил и карты».
+ *   npx tsx tools/map-images.ts <папка>
+ * В папке на каждую карту — выгрузка HTML («<…> - Карта политико-экономическая.html», «… географо-антропологическая.html»,
+ * «… историко-военная.html») или её исходник из артефакта (project/StartMap.dc.html, GeoMap.dc.html, BorderMap.dc.html —
+ * его отдаёт read_file артефакта). Карты, которых в папке нет, не трогаются.
+ *
+ * Исходник .dc.html рисуется без среды артефакта: поле и легенда в нём — готовая разметка, а то, что среда по умолчанию
+ * прячет (выделение места, фишки на карте), прячем сами. Проверено 17.12: отрисовка совпала с прежней картинкой везде,
+ * кроме пунктов, которые соавтор поменял 16.12.
  *
  * Каждую карту снимает Chromium (Playwright) в её размере ×2: само поле карты — public/art/maps/<код>.webp, легенду из
  * боковой панели (без фишек, слоёв и окна «Место») — <код>-legend.webp. Справки Бюро по местам политико-экономической
@@ -33,6 +39,16 @@ function source(file: string): { tpl: string; w: number; h: number } {
   return { tpl, w: p ? +p[1] : 1400, h: p ? +p[2] : 990 }
 }
 
+/** Исходник карты из артефакта (.dc.html): разметка как есть и размер превью из data-props. */
+function dcSource(file: string): { tpl: string; w: number; h: number } {
+  const tpl = readFileSync(file, 'utf8')
+  const p = /"\$preview":\{"width":(\d+),"height":(\d+)\}/.exec(tpl)
+  return { tpl, w: p ? +p[1] : 1400, h: p ? +p[2] : 990 }
+}
+
+/** Что в исходнике без среды артефакта показалось бы лишним: выделенное место и фишки на поле. */
+const DC_HIDE = 'sc-if[value="{{hasSel}}"], sc-for[list="{{onMap}}"] { display: none !important }'
+
 const webp = (png: string, dst: string, q: number) => execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-c:v', 'libwebp', '-quality', String(q), dst])
 
 // Playwright стоит в системе, а не в проекте: нужные методы — своим типом.
@@ -41,6 +57,7 @@ interface Page {
   goto(url: string, o: { waitUntil: 'load' }): Promise<unknown>
   waitForTimeout(ms: number): Promise<void>
   evaluate<T>(fn: () => T): Promise<T>
+  addStyleTag(o: { content: string }): Promise<unknown>
   screenshot(o: { path: string; clip: Box }): Promise<unknown>
 }
 interface Browser { newPage(o: { viewport: { width: number; height: number }; deviceScaleFactor: number }): Promise<Page>; close(): Promise<void> }
@@ -49,10 +66,14 @@ const { chromium } = require('playwright') as { chromium: { launch(): Promise<Br
 const browser = await chromium.launch()
 
 for (const map of MAPS) {
-  const name = files.find((f) => f.endsWith(`Карта ${map.file}.html`))
-  if (!name) throw new Error(`нет выгрузки «Карта ${map.file}.html»`)
+  const exported = files.find((f) => f.endsWith(`Карта ${map.file}.html`))
+  const name = exported ?? files.find((f) => f === `${map.dc}.dc.html`)
+  if (!name) {
+    console.log(`${map.code}: нет ни выгрузки «Карта ${map.file}.html», ни исходника ${map.dc}.dc.html — не трогаю`)
+    continue
+  }
   const file = resolve(dir, name)
-  const { tpl, w, h } = source(file)
+  const { tpl, w, h } = exported ? source(file) : dcSource(file)
   if (map.places) {
     const pl = /const PL = (\{[\s\S]*?\});\n/.exec(tpl)
     if (!pl) throw new Error(`${name}: нет справок (const PL)`)
@@ -60,6 +81,8 @@ for (const map of MAPS) {
   }
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 })
   await page.goto('file://' + file, { waitUntil: 'load' })
+  if (!exported) await page.addStyleTag({ content: DC_HIDE })
+  await page.evaluate(() => document.fonts.ready.then(() => true))
   await page.waitForTimeout(2500)
   // Панель справа: прячем то, что нужно только за столом (фишки, место, слои), остальное поджимаем вверх.
   const geo = await page.evaluate(() => {

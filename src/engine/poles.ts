@@ -70,9 +70,11 @@ export function familismCohesion(g: G, p: Player): number {
 /** Развод: в светской культуре без штрафа. */
 export const freeDivorce = (g: G, p: Player): boolean => cultureLean(g, p, T(g).divorceFree) > 0
 
-/** Серость: Традиция — мягче (сценарий жизни задан), Самовыражение — жёстче. */
+/** Серость: Традиция или Порядок — мягче (сценарий жизни задан), +1 один раз; Самовыражение — жёстче, −1. */
 export function greyPsy(g: G, p: Player): number {
-  return Object.entries(T(g).grey).reduce((s, [pole, n]) => s + (cultureLean(g, p, pole) > 0 ? n : 0), 0)
+  const t = T(g).grey
+  const on = (poles: string[]) => poles.some((pole) => cultureLean(g, p, pole) > 0)
+  return (on(t.soft) ? t.softPsy : 0) + (on(t.harsh) ? t.harshPsy : 0)
 }
 
 /** Отказ от предназначения Династии: Коллективизм — труднее, Индивидуализм — легче (на силу положения). */

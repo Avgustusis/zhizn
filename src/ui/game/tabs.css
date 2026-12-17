@@ -297,6 +297,8 @@
 .g-mp-note dl div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 4px 0; border-top: 1px dotted #C9BFA8; }
 .g-mp-note dt { font: 600 9.5px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #6B655C; }
 .g-mp-note dd { margin: 0; font-size: 14px; }
+/* 16.12: «Чем живут» стали длинными — на телефоне подпись над текстом, текст на всю ширину. */
+@media (max-width: 520px) { .g-mp-note dl div { grid-template-columns: 1fr; gap: 1px; } }
 .g-mp-legend { display: block; width: 100%; max-width: 420px; margin: 10px auto; border: 1px solid #D3C9B4; }
 .g-mp-list section { margin: 10px 0; }
 .g-mp-list h5 { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 5px; padding-left: 7px; border-left: 5px solid; }
