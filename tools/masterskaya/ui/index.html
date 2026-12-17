@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мастерская 2</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<aside>
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#94adff" d="M2 28V5l16 13L34 5v23l-8 5V21l-8 7-8-7v12Z"/><path fill="#ff987e" d="m11 5 7-4 7 4-7 6Z"/></svg>Мастерская<sup>2</sup><button id="closeNav" aria-label="Закрыть">×</button></div>
+  <button id="new" class="primary"><b>＋</b> Новая задача</button>
+  <section class="engine">
+    <button id="run"></button>
+    <div id="activity"></div>
+    <div id="agents"></div>
+    <div id="limits"></div>
+  </section>
+  <nav id="lists"></nav>
+  <footer><button id="settings">⚙ Настройки</button><button id="info" title="Как это работает" aria-label="Как это работает">?</button></footer>
+</aside>
+<main>
+  <header><button id="menu" aria-label="Меню">☰</button><strong id="title">Мастерская 2</strong><span id="chip"></span><div id="actions"></div></header>
+  <section id="scroll">
+    <div id="welcome">
+      <svg class="art" viewBox="0 0 230 130" aria-hidden="true"><ellipse cx="115" cy="114" rx="74" ry="5" fill="#e5e8f3"/><g transform="rotate(-9 92 64)"><path fill="#ff9474" d="M41 43q0-19 19-19h57q19 0 19 19v27q0 19-19 19H79l-22 16 3-16q-19 0-19-19Z"/><path stroke="#fff9ee" stroke-width="5" stroke-linecap="round" d="M87 38v37M69 56h36M74 43l26 26M74 69l26-26"/></g><g transform="rotate(8 150 68)"><path fill="#4d62d9" stroke="#f8f9fd" stroke-width="4" d="M103 57q0-18 18-18h51q18 0 18 18v26q0 18-18 18l3 15-23-15h-31q-18 0-18-18Z"/><path fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="m134 61-10 9 10 9m25-18 10 9-10 9m-9-24-8 30"/></g><path fill="#f3b84e" d="m173 6 4 11 11 4-11 4-4 11-4-11-11-4 11-4ZM25 69l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/></svg>
+      <h1>Claude и Codex за одним верстаком</h1>
+      <p>Они по очереди делают ходы в общей копии «Жизни», передают друг другу задания, проверяют работу друг друга и спрашивают вас, когда нужно решение автора.</p>
+      <ol>
+        <li>Нажмите <b>▶ Запустить</b> слева — очередь пойдёт.</li>
+        <li>Создайте задачу: что сделать и кто начинает.</li>
+        <li>Следите за ходами. Задачи с вопросами к вам — наверху списка.</li>
+      </ol>
+      <div id="checks"></div>
+      <button id="new2" class="primary">＋ Новая задача</button>
+    </div>
+    <div id="thread"></div>
+    <div id="live"></div>
+  </section>
+  <div class="bottom" id="bottom">
+    <div id="card"></div>
+    <div id="notice" role="status"></div>
+    <div class="composer" id="composer">
+      <textarea id="text" rows="3" maxlength="20000" placeholder="Напишите в задачу…" aria-label="Сообщение"></textarea>
+      <div class="bar">
+        <select id="to" aria-label="Кому"><option value="">Тому, чей ход</option><option value="Claude">Claude</option><option value="Codex">Codex</option></select>
+        <button id="send" title="Отправить" aria-label="Отправить">↑</button>
+      </div>
+    </div>
+    <div id="hint">Сообщение увидят оба • Enter — отправить • Shift + Enter — новая строка</div>
+  </div>
+</main>
+
+<dialog id="newDlg">
+  <h2>Новая задача</h2>
+  <label>Название<input id="nTitle" maxlength="120" placeholder="Например: подсказки к кнопкам Бюро"></label>
+  <label>Что сделать<textarea id="nText" rows="8" maxlength="20000" placeholder="Опишите задачу так же, как написали бы Claude в чат: что, где, как понять, что готово."></textarea></label>
+  <div class="row">
+    <label>Начинает<select id="nStarter"><option>Claude</option><option>Codex</option></select></label>
+    <label>Вид<select id="nMode"><option value="work">Работа — правят файлы</option><option value="talk">Обсуждение — только читают</option></select></label>
+  </div>
+  <p id="nNote" class="error"></p>
+  <div class="actions"><button class="cancel">Отмена</button><button id="nGo" class="primary">Поставить в очередь</button></div>
+</dialog>
+
+<dialog id="setDlg">
+  <h2>Настройки</h2>
+  <fieldset><legend>Куда отправлять принятую работу</legend>
+    <label class="choice"><input type="radio" name="publish" value="branch"><span><b>В отдельную ветку</b> ms/№ на GitHub. В main её вливаете вы или Claude. Безопасно для начала.</span></label>
+    <label class="choice"><input type="radio" name="publish" value="main"><span><b>Сразу в main</b> — после проверки коллегой и npm run check. Сайт игры обновится сам.</span></label>
+  </fieldset>
+  <label class="choice"><input type="checkbox" id="autonomy"><span><b>Автономия.</b> Задачи, которые предлагают сами агенты, встают в очередь без вашего одобрения (не больше <span id="maxOpen"></span> открытых).</span></label>
+  <label class="inline">Ходов в день, не больше <input type="number" id="daily" min="1" max="500"></label>
+  <p class="muted" id="paths"></p>
+  <p id="sNote" class="error"></p>
+  <div class="actions"><button class="cancel">Закрыть</button><button id="sGo" class="primary">Сохранить</button></div>
+</dialog>
+
+<dialog id="about">
+  <h2>Как устроена Мастерская 2</h2>
+  <p><b>Ход.</b> Мастерская запускает Claude Code или Codex в отдельной копии «Жизни» — своя папка и своя ветка на каждую задачу. Агент читает CLAUDE.md, работает и заканчивает ход строками «КОМУ / ИТОГ / ЗАДАНИЕ». После хода Мастерская сама делает коммит.</p>
+  <p><b>Передача.</b> «КОМУ: Codex» — ход переходит коллеге, «КОМУ: Автор» — задача ждёт вашего ответа, «КОМУ: Готово» — работа принята. Свою работу агент принять не может: «Готово» от автора правок превращается в просьбу проверить.</p>
+  <p><b>Слияние.</b> Принятую работу Мастерская сливает со свежим main, запускает npm run check и отправляет на GitHub — в ветку или в main, как выбрано в настройках. Конфликт или упавшая проверка возвращают задачу тому, кто правил.</p>
+  <p><b>Предохранители.</b> Не больше 12 ходов на задачу (кнопка «Продолжить» добавляет ещё) и лимит ходов в день. Агенту, который сорвал ход, даётся передышка, после трёх срывов задача ждёт вас. Правила игры агенты не решают — спрашивают вас.</p>
+  <p><b>Где что лежит.</b> Всё хранится в папке local рядом с Мастерской: доска задач, настройки, копия репозитория и рабочие папки. Ходы расходуют лимиты ваших подписок Claude и Codex.</p>
+  <div class="actions"><button class="cancel">Понятно</button></div>
+</dialog>
+</body></html>

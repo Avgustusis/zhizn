@@ -27,3 +27,6 @@ dist-ssr
 __pycache__/
 *.pyc
 layout-audit.html
+
+# Мастерская 2: доска, настройки, копия репозитория и рабочие папки
+tools/masterskaya/local/
