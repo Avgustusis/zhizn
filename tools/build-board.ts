@@ -1,5 +1,7 @@
 /**
- * Поле жизни: порядок клеток из макета `reference/components/BoardLife.dc.html`.
+ * Поле жизни цифровой версии: порядок клеток из снимка макета `reference/components/BoardLife-13-12.dc.html`.
+ * В артефакте с 17.12 (`BoardLife.dc.html`) — раскладка настолки: две клетки «Класс» из Юности перенесены в Молодость и
+ * Зрелость. В цифре по решению 13.12 они остаются в Юности (там тянут карты «Класс семьи: Юность») — поэтому снимок 13.12.
  *   npx tsx tools/build-board.ts
  * В макете каждая клетка — группа <g> с подписью типа и номером; порядок групп — порядок хода.
  */
@@ -7,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { Board, CELL_TYPES, type BoardCell } from '../src/data/board-schema.ts'
 import { SEGMENTS } from '../src/data/schema.ts'
 
-const html = readFileSync('reference/components/BoardLife.dc.html', 'utf8')
+const html = readFileSync('reference/components/BoardLife-13-12.dc.html', 'utf8')
 const groups = [...html.matchAll(/<g transform="translate\([\d.]+ [\d.]+\)(?: rotate\(-?\d+\))?">(.*?)<\/g>/gs)]
 
 const TYPE: Record<string, BoardCell['type']> = {
