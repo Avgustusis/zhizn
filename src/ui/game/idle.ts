@@ -56,6 +56,12 @@ function flicker(): void {
   window.setTimeout(() => shade?.classList.remove('on'), FLICKER_MS + 50)
 }
 
+/** Лампа барахлит сейчас: свет проседает и гудит проводка (простой; меню «Прослушать звуки стола»). */
+export function lampNow(): void {
+  flicker()
+  sfx('lamp')
+}
+
 /** Запустить простой на время партии; вернуть остановку. */
 export function startIdle(): () => void {
   let timer = 0
@@ -66,7 +72,8 @@ export function startIdle(): () => void {
     if (document.visibilityState !== 'visible') { schedule(IDLE_EVERY[0]); return }
     const m = pickMoment(Math.random, last, lamp)
     last = m
-    if (m === 'lamp') { flicker(); sfx('lamp') } else sfx(m)
+    if (m === 'lamp') lampNow()
+    else sfx(m)
     schedule(IDLE_EVERY[0] + Math.random() * (IDLE_EVERY[1] - IDLE_EVERY[0]))
   }
   const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const

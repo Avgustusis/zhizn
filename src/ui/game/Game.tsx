@@ -26,7 +26,7 @@ import { Clock, Dossier, Metrika, MoveStrip } from './Desk.tsx'
 import { Radio } from './Radio.tsx'
 import { Handover } from './Handover.tsx'
 import { WorldSummary } from './Epoch.tsx'
-import { AskForm, CardSheet, DebugMenu, MovePanel, NoticeSlip, RollAsk, RollPanel } from './Sheets.tsx'
+import { AskForm, CardSheet, DebugMenu, MovePanel, NoticeSlip, RollAsk, RollPanel, SoundBoard } from './Sheets.tsx'
 import { MarketForm } from './City.tsx'
 import { isMarket, isMeetPick } from './city.ts'
 import { Setup, type SavedInfo } from './Setup.tsx'
@@ -106,6 +106,8 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   const [acks, setAcks] = useState<Set<number>>(() => new Set())
   const [acts, setActs] = useState<Act[]>([])
   const [menu, setMenu] = useState(false)
+  /** Пульт «Прослушать звуки стола» (18.12). */
+  const [board, setBoard] = useState(false)
   const [looking, setLooking] = useState(false)
   /** Чьё дело сейчас открыто (у кого телефон). Людей двое и больше — между ними дело закрыто обложкой (этап 7г). */
   const [openSeat, setOpenSeat] = useState<number | undefined>()
@@ -213,6 +215,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
     // Звуки стола и лампа (Август, 17.12): звуки и так молчат, пока играет радио или пластинка.
     [sounds ? 'Звуки стола: выключить' : 'Звуки стола: включить', () => sfxSetting.set(!sounds)],
     [lamp ? 'Мигание лампы: выключить' : 'Мигание лампы: включить', () => lampSetting.set(!lamp)],
+    ['Прослушать звуки стола', () => setBoard(true)],
     ...(onExit ? [['Выйти к колодам', onExit] as [string, () => void]] : []),
   ]
 
@@ -234,6 +237,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
       </div>
       <button className="g-menu-btn" onClick={() => setMenu(true)} aria-label="меню">☰</button>
       {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(e.pending)} />}
+      {board && <SoundBoard onClose={() => setBoard(false)} />}
     </div></div>
   )
   if (s.phase === 'подготовка' && req) {
@@ -243,6 +247,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
         <AskForm s={s} req={req} onAnswer={answer}><Draft s={s} /><Birth s={s} seat={req.player} /></AskForm>
         <button className="g-menu-btn" onClick={() => setMenu(true)} aria-label="меню">☰</button>
         {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
+          {board && <SoundBoard onClose={() => setBoard(false)} />}
         {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
       </div></div>
     )
@@ -331,6 +336,7 @@ export default function Game({ onExit }: { onExit?: () => void }) {
             </div>
           )}
           {menu && <DebugMenu s={s} onClose={() => setMenu(false)} items={menuItems(req)} />}
+          {board && <SoundBoard onClose={() => setBoard(false)} />}
           {error && <p className="g-error">Ошибка движка: {error} (зерно {s.config.seed})</p>}
         </div>
       </div>

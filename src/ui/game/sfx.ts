@@ -83,14 +83,19 @@ const last: Partial<Record<Sfx, number>> = {}
 /** Прозвучать один раз (если можно). Тот же звук чаще раза в 60 мс не повторяется — не трещит очередью. */
 export function sfx(kind: Sfx, delay = 0): void {
   if (!sfxAllowed()) return
-  const ctx = audio()
-  if (!ctx) return
   const now = performance.now()
   if (now - (last[kind] ?? -1e9) < 60) return
   last[kind] = now
-  preload(ctx)
   const files = sfxFiles(kind)
-  const name = files[Math.floor(Math.random() * files.length)]
+  sfxFile(kind, files[Math.floor(Math.random() * files.length)], delay)
+}
+
+/** Одна запись звука по имени (page-2, stamp-3…) — для прослушивания в меню: так можно сказать, какую заменить. */
+export function sfxFile(kind: Sfx, name: string, delay = 0): void {
+  if (!sfxAllowed()) return
+  const ctx = audio()
+  if (!ctx) return
+  preload(ctx)
   void buffer(ctx, name).then((b) => {
     if (!b || !sfxAllowed() || ctx.state !== 'running') return
     const src = ctx.createBufferSource()

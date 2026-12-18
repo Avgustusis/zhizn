@@ -18,7 +18,8 @@ import { buildingArt, meetingOf, noteWithoutCost } from './city.ts'
 import { lastMove, parsePart, type CardEv, type CellEv, type CheckEv, type MoveEv, type Notice } from './beats.ts'
 import { faceAt, newSpinner } from './dice.ts'
 import { instNote } from './inst.ts'
-import { sfx } from './sfx.ts'
+import { lampNow } from './idle.ts'
+import { marketOpen, sfx, sfxAllowed, sfxFile, sfxFiles, type Sfx } from './sfx.ts'
 import { actionById, cardById, content, signed, splitName } from './content.ts'
 import { CostChips } from './Slots.tsx'
 
@@ -685,6 +686,42 @@ export function DebugMenu({ s, onClose, items }: { s: GameState; onClose: () => 
         <p className="mk-form">Меню · для отладки</p>
         {items.filter(([, , hide]) => !hide).map(([label, fn]) => <button key={label} onClick={() => { onClose(); fn() }}>{label}</button>)}
         <p className="g-small">Зерно партии {s.config.seed} · {s.config.start === 'tale' ? 'Сказка' : 'Быль'} · круг {s.round + 1}</p>
+      </div>
+    </div>
+  )
+}
+
+/** Звуки на пульте прослушивания: подпись и вид звука; записи — по номерам, как файлы в public/sfx. */
+const BOARD: [string, Sfx][] = [
+  ['Карта легла', 'page'], ['Карта ушла в архив', 'page-out'], ['Вкладки дела', 'tab'], ['Печать', 'stamp'], ['Кость', 'die'],
+  ['Затяжка «Ледника»', 'drag'], ['Глоток чая', 'sip'],
+]
+
+/**
+ * Прослушать звуки стола (меню ☰, 18.12): каждая запись — своей кнопкой с номером, чтобы сказать, какую заменить
+ * («печать 2»); лампа — с миганием; гомон рынка — включить и выключить. Те же правила: при музыке — тишина.
+ */
+export function SoundBoard({ onClose }: { onClose: () => void }) {
+  const market = useRef<(() => void) | undefined>(undefined)
+  const [murmur, setMurmur] = useState(false)
+  useEffect(() => () => market.current?.(), [])
+  const toggle = () => {
+    if (market.current) { market.current(); market.current = undefined; setMurmur(false) } else { market.current = marketOpen(); setMurmur(true) }
+  }
+  return (
+    <div className="g-overlay g-menu-layer" onClick={onClose}>
+      <div className="g-menu g-soundboard" onClick={(ev) => ev.stopPropagation()}>
+        <p className="mk-form">Звуки стола · прослушать</p>
+        {!sfxAllowed() && <p className="g-small">Сейчас играет радио или пластинка (или звуки выключены в меню) — будет тихо.</p>}
+        {BOARD.map(([label, kind]) => (
+          <div key={kind} className="g-sb-row">
+            <span>{label}</span>
+            {sfxFiles(kind).map((name, i, all) => <button key={name} onClick={() => sfxFile(kind, name)} aria-label={`${label}, запись ${i + 1}`}>{all.length > 1 ? i + 1 : '▶'}</button>)}
+          </div>
+        ))}
+        <div className="g-sb-row"><span>Лампа барахлит</span><button onClick={lampNow} aria-label="Лампа барахлит">▶</button></div>
+        <button onClick={toggle}>{murmur ? 'Гомон рынка: выключить' : 'Гомон рынка: включить'}</button>
+        <button onClick={onClose}>Закрыть</button>
       </div>
     </div>
   )

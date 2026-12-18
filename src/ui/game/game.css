@@ -546,3 +546,8 @@
   100% { opacity: 1; transform: translate(-50%, -50%) rotate(7deg) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) { .g-inst-stamp, .g-inst-stamp.out { animation: none; } }
+
+/* Пульт «Прослушать звуки стола» (меню ☰, 18.12): подпись и кнопки записей в строку. */
+.g-sb-row { display: flex; align-items: center; gap: 6px; }
+.g-sb-row > span { flex: 1 1 auto; font: 600 14px var(--sans); }
+.g-menu .g-sb-row button { flex: none; min-width: 38px; text-align: center; padding: 8px 0; }
