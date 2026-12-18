@@ -12,8 +12,9 @@ permissions:
   pages: write
   id-token: write
 
+# Своя очередь у каждой ветки: проверка запроса на слияние (например, из журнала workshop) не отменяет публикацию main (18.12).
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
