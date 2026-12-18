@@ -445,8 +445,20 @@ const youth = (id: string, label: string, always: Node[], table: Record<string, 
   effect: [...always, { d6: table }],
 })
 const statsUp = (s: Record<string, number>, cap?: number): Node => ({ add: s, ...(cap ? { cap } : {}) })
+/**
+ * «Разрешён переход в класс …». В Армию и Полицию не берут без гражданства и с «Учётом» (setClass) — тогда «перейти»
+ * закрыт. Статус класса («Значок») — только если класс правда сменился (17.12: в Армии с «Учётом» давали «Значок»
+ * без Полиции).
+ */
 const allowTo = (cls: Extract<Node, { cls: unknown }>['cls'], also: Node[] = []): Node => ({
-  choose: [{ label: `перейти в класс ${cls}`, then: [{ cls }, ...also] }, { label: 'остаться в своём классе', then: [] }],
+  choose: [
+    {
+      label: `перейти в класс ${cls}`,
+      ...(cls === 'Армия' || cls === 'Полиция' ? { if: all({ citizen: true }, not(has('Учёт'))) } : {}),
+      then: [{ cls }, ...(also.length ? [{ if: { cls: [cls] }, then: also }] : [])],
+    },
+    { label: 'остаться в своём классе', then: [] },
+  ],
 })
 
 /** Исход броска меняет класс (Рынок молодости): для Олигарха — предложение «перейти или остаться» (концепция, 24.11). */

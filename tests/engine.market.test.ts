@@ -182,6 +182,27 @@ describe('рынок молодости', () => {
     const second = youthOpen()!
     expect(second.options.some((o) => o.id === 'молодость-стартап')).toBe(false) // один раз за жизнь
   })
+
+  it('«выучка» (d6 4): в Полицию переходят со «Значком»; с «Учётом» переход закрыт и «Значка» нет (17.12)', () => {
+    const outcome = (withRecord: boolean) => {
+      for (let seed = 1; seed < 400; seed++) {
+        const { e, p } = lab(seed, { seg: 2, cls: 'Армия' })
+        p.citizenship = [p.country]
+        country(e, p).war = false
+        if (withRecord) drive(gainItem(e.g, p, 'Учёт'))
+        const { asked } = drive(run(e.g, p, act('молодость-армия').effect, newCtx('действие')), ['0'])
+        const pick = asked.find((q) => q.options.some((o) => o.label === 'перейти в класс Полиция'))
+        if (pick) return { p, go: pick.options.find((o) => o.label === 'перейти в класс Полиция')! }
+      }
+      throw new Error('не выпало 4')
+    }
+    const free = outcome(false)
+    expect(free.go.off).toBeUndefined()
+    expect([free.p.cls, free.p.items.some((h) => h.name === 'Значок')]).toEqual(['Полиция', true])
+    const marked = outcome(true)
+    expect(marked.go.off).toBe('недоступно')
+    expect([marked.p.cls, marked.p.items.some((h) => h.name === 'Значок')]).toEqual(['Армия', false])
+  })
 })
 
 describe('город', () => {
