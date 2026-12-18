@@ -449,5 +449,7 @@ export type LogEvent =
   | { t: 'мир'; text: string; kind?: WorldKind; c?: number; cs?: number[]; card?: string }
   | { t: 'фронт'; text: string; mark?: number; p?: number }
   | { t: 'этап3'; p: number; rule: string }
+  /** Предчувствие (Мудрость 7+): верхняя карта «Мира» за круг до мирового хода; с 10+ — стабильность своей страны. */
+  | { t: 'предчувствие'; p: number; title: string; card?: string; stab?: number; country?: string }
 
 export interface SaveFile { version: 1; base: string; answers: string[] }

@@ -6,6 +6,7 @@
  */
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { renderNodes } from '../../data/render.ts'
+import { chance } from '../../engine/checks.ts'
 import type { GameState, LogEvent, Option, Request } from '../../engine/types.ts'
 import { SrcLayout } from '../Card.tsx'
 import { describe } from '../log.ts'
@@ -616,7 +617,39 @@ const INST_STUB: Record<NonNullable<Notice['inst']>['place'], string> = { 'тю�
 
 /** Окно поверх стола: «что вышло», знакомство, конец войны — или карточка тюрьмы, психбольницы, кабалы. */
 export function NoticeSlip(props: SlipProps) {
-  return props.notice.inst ? <InstSlip {...props} /> : <PlainSlip {...props} />
+  return props.notice.inst ? <InstSlip {...props} /> : props.notice.kind === 'предчувствие' ? <ForesightSlip {...props} /> : <PlainSlip {...props} />
+}
+
+/**
+ * «Предчувствие» (Август, 18.12): за круг до мирового хода герой с Мудростью 7+ видит верхнюю карту «Мира», с 10+ — и
+ * стабильность своей страны. Лист ложится в начале его хода: видит только он; карта — лицом вверх.
+ */
+function ForesightSlip({ s, notice, onClose }: SlipProps) {
+  const [leaving, leave] = useLeave(onClose)
+  const ev = s.log[notice.ids[0]] as Extract<LogEvent, { t: 'предчувствие' }>
+  const card = ev.card ? cardById(ev.card) : undefined
+  const name = splitName(s.players[notice.who]?.name ?? '')
+  const stub = ev.card ? stubFor('мир', ev.card) : undefined
+  const pct = ev.stab !== undefined ? Math.round(chance(content.tables.crisis.base + ev.stab) * 100) : undefined
+  return (
+    <>
+    <div className={'g-shade' + (leaving ? ' out' : '')} />
+    <article className={'mk-card g-card g-notice g-foresight' + (leaving ? ' out' : '')} style={{ ['--deck' as string]: DECK_COLORS['мир'] }}>
+      {leaving && <span className="g-archived">В архив</span>}
+      <div className="mk-card-band"><span>Предчувствие</span><span>Видишь только ты</span></div>
+      <p className="g-card-cell">{name.no ? `№ ${name.no} · ` : ''}«{name.call}» · Мудрость</p>
+      <p className="g-foresight-lead">Через круг — мировой ход. Сверху колоды «Мир» лежит:</p>
+      <h2>{card?.title ?? ev.title}</h2>
+      {stub && <div className="mk-art g-art g-art-img"><img src={artUrl(stub)} alt="" /></div>}
+      {card?.text && <p className="mk-card-text">{card.text}</p>}
+      {card?.src && <div className="mk-card-rule"><SrcLayout src={card.src} /></div>}
+      {!card && <p className="mk-card-text">Колода «Мир» пуста: год пройдёт тихо.</p>}
+      {ev.stab !== undefined && <p className="g-foresight-stab"><b>{ev.country}: стабильность {ev.stab} из 10.</b> Если ничего не изменится, кризис в этот мировой ход — {pct} %.</p>}
+      <p className="g-foresight-hint">У тебя один ход: спрятать деньги, уехать или решить, за кого ты.</p>
+      {!leaving && <StampButton lines={['В архив']} tone="blue" archive onPress={leave} label="В архив: убрать предчувствие" />}
+    </article>
+    </>
+  )
 }
 
 /**

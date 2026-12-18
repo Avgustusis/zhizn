@@ -551,3 +551,8 @@
 .g-sb-row { display: flex; align-items: center; gap: 6px; }
 .g-sb-row > span { flex: 1 1 auto; font: 600 14px var(--sans); }
 .g-menu .g-sb-row button { flex: none; min-width: 38px; text-align: center; padding: 8px 0; }
+
+/* «Предчувствие» (18.12): лист перед ходом героя с Мудростью 7+ — верхняя карта «Мира» лицом вверх. */
+.g-foresight-lead { margin: 2px 0 4px; font-style: italic; color: #5a5040; }
+.g-foresight-stab { margin: 8px 0 0; padding: 6px 8px; border-left: 3px solid var(--deck); background: rgba(35,48,74,.07); }
+.g-foresight-hint { margin: 8px 0 0; font-size: 13px; color: #5a5040; }

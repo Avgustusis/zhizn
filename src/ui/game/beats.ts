@@ -20,7 +20,7 @@ export type CellEv = Extract<LogEvent, { t: 'клетка' }>
 export interface Act { at: number; label: string; p: number; id: string }
 export type InstPlace = 'тюрьма' | 'психбольница' | 'кабала'
 export interface Notice {
-  at: number; end: number; who: number; kind: 'рынок' | 'знакомый' | 'фронт' | 'институт'; title: string; ids: number[]; item?: string; actionId?: string
+  at: number; end: number; who: number; kind: 'рынок' | 'знакомый' | 'фронт' | 'институт' | 'предчувствие'; title: string; ids: number[]; item?: string; actionId?: string
   /** Тюрьма, психбольница, кабала: попал или вышел (Август, 17.12 — карточка с печатью). */
   inst?: { place: InstPlace; how: 'вход' | 'выход'; turns?: number }
 }
@@ -67,6 +67,13 @@ export function notices({ log, seen, human, acts, items }: BeatInput): Notice[] 
     if (youth || notable) out.push({ at: m.at, end, who: m.p, kind: 'рынок', title: `${youth ? 'Рынок молодости' : 'Рынок'}: ${m.label}`, ids, actionId: m.id })
   }
   log.forEach((ev, i) => {
+    // Предчувствие приходит в конце круга, а лист ложится в начале хода этого героя (Август, 18.12): у него один ход,
+    // чтобы спрятать деньги, уехать или решить, за кого он. Пока его ход не начался — листа нет.
+    if (ev.t === 'предчувствие' && human(ev.p)) {
+      const turn = log.findIndex((x, k) => k > i && x.t === 'ход' && x.p === ev.p)
+      if (turn >= seen) out.push({ at: turn, end: turn + 1, who: ev.p, kind: 'предчувствие', title: ev.title, ids: [i] })
+      return
+    }
     if (i < seen) return
     if (ev.t === 'предмет' && ev.how === 'получен' && human(ev.p) && items.find((it) => it.name === ev.name)?.kind === 'знакомый') {
       out.push({ at: i, end: i + 1, who: ev.p, kind: 'знакомый', title: `Новое знакомство: «${ev.name}»`, ids: [i], item: ev.name })

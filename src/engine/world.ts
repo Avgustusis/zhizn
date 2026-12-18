@@ -64,7 +64,8 @@ export function foresight(g: G): void {
     if (radio && p.stats['Мудрость'] < t.card) { say(g, p, `радио ловит то, что глушат: «${top?.title ?? 'тишина'}»`); continue }
     if (p.stats['Мудрость'] < t.card) continue
     const c = g.s.world.countries[p.country]
-    say(g, p, `предчувствие: «${top?.title ?? 'тишина'}»${p.stats['Мудрость'] >= t.stability ? `; стабильность страны ${c.stability}` : ''}`)
+    // Своим событием, а не строкой журнала: на столе это лист перед ходом героя (Август, 18.12 — строку не замечали).
+    emit(g, { t: 'предчувствие', p: p.seat, title: top?.title ?? 'Тишина', ...(top ? { card: top.id } : {}), ...(p.stats['Мудрость'] >= t.stability ? { stab: c.stability, country: c.name } : {}) })
   }
 }
 

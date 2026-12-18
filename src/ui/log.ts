@@ -45,6 +45,7 @@ export function describe(ev: LogEvent, s: GameState): { text: string; kind: 'hea
     case 'смерть': return { text: `${who}: смерть — ${ev.cause}`, kind: 'loud' }
     case 'финал': return { text: `${who}: «Финал». У калитки кто-то машет.`, kind: 'loud' }
     case 'мир': return { text: ev.text, kind: 'head' }
+    case 'предчувствие': return { text: `предчувствие: «${ev.title}»${ev.stab !== undefined ? `; стабильность страны ${ev.stab}` : ''}`, kind: 'plain' }
     case 'этап3': return { text: `правило этапа 3 ещё не написано: ${ev.rule}`, kind: 'quiet' }
   }
 }
