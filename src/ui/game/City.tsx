@@ -17,6 +17,7 @@ import {
 } from './city.ts'
 import { drawing, sign, type Drawing, type Scripts } from './script.ts'
 import { useScripts } from './scriptsData.ts'
+import { marketOpen } from './sfx.ts'
 import { actionById, content, splitName } from './content.ts'
 import { useChoice } from './choice.ts'
 import { AskForm, OptionRow, SHOWN_OFF, StampButton } from './Sheets.tsx'
@@ -51,6 +52,8 @@ let mapAt: { seat: number; left: number; top: number } | null = null
 
 /** Главный вопрос рынка и выбор здания для знакомства. */
 export function MarketForm({ s, g, req, onAnswer }: { s: GameState; g: G; req: Request; onAnswer: (id: string) => void }) {
+  // Гомон Города, пока открыт рынок с лавками (Август, 17.12; молчит, если играет музыка).
+  useEffect(() => marketOpen(), [])
   if (isMeetPick(req)) return <MeetPick s={s} req={req} onAnswer={onAnswer} />
   return <Market key={req.n} s={s} g={g} req={req} p={s.players[req.player]} onAnswer={onAnswer} />
 }

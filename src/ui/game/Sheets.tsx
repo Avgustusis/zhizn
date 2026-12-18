@@ -17,6 +17,8 @@ import { sealRing, TrayContext, type Tray } from './tray.ts'
 import { buildingArt, meetingOf, noteWithoutCost } from './city.ts'
 import { lastMove, parsePart, type CardEv, type CellEv, type CheckEv, type MoveEv, type Notice } from './beats.ts'
 import { faceAt, newSpinner } from './dice.ts'
+import { instNote } from './inst.ts'
+import { sfx } from './sfx.ts'
 import { actionById, cardById, content, signed, splitName } from './content.ts'
 import { CostChips } from './Slots.tsx'
 
@@ -67,7 +69,7 @@ export function DieChip({ die, value }: { die: number; value: number }) {
  */
 export function StampButton({ lines, tone = 'red', round, archive, onPress, label }: { lines: string[]; tone?: 'red' | 'blue'; round?: boolean; archive?: boolean; onPress: () => void; label: string }) {
   return (
-    <button className={`g-stamp-btn ${tone}${round ? ' round' : ''}${archive ? ' archive' : ''}`} onClick={(ev) => { ev.stopPropagation(); onPress() }} aria-label={label}>
+    <button className={`g-stamp-btn ${tone}${round ? ' round' : ''}${archive ? ' archive' : ''}`} onClick={(ev) => { ev.stopPropagation(); sfx('stamp'); onPress() }} aria-label={label}>
       {lines.map((l, i) => <span key={i}>{l}</span>)}
     </button>
   )
@@ -98,7 +100,8 @@ function SealButton({ onPress, label, pressed }: { onPress?: () => void; label: 
   )
   return pressed
     ? <span className="g-seal-btn pressed" role="img" aria-label={label}>{svg}</span>
-    : <button className="g-seal-btn" onClick={(ev) => { ev.stopPropagation(); onPress?.() }} aria-label={label}>{svg}</button>
+    // Печать «Заверено» в лотке — это и есть бросок: звучит упавшая кость, а не удар печати (Август, 17.12).
+    : <button className="g-seal-btn" onClick={(ev) => { ev.stopPropagation(); sfx('die'); onPress?.() }} aria-label={label}>{svg}</button>
 }
 
 const SEALED = <SealButton pressed label="Бросок заверен" />
@@ -121,12 +124,22 @@ function SealRow({ seal, note, left, right, side }: { seal: ReactNode; note?: st
 
 const tapHint = (n: number) => <p className="g-seal-hint">{n > 1 ? 'Коснись печати — кости встанут по одной.' : 'Коснись печати — кость встанет.'}</p>
 
-/** Уход листа: печать и движение вправо, потом — onDone. */
+/**
+ * Лист на столе: лёг — перевернулась страница; уходит — печать и движение вправо, страница вслед за печатью, потом —
+ * onDone. Убрали без печати (сменился ход, пришла следующая карта) — страница тоже (Август, 17.12).
+ */
 function useLeave(onDone: () => void): [boolean, () => void] {
   const [leaving, setLeaving] = useState(false)
+  const gone = useRef(false)
+  useEffect(() => {
+    sfx('page')
+    return () => { if (!gone.current) sfx('page-out') }
+  }, [])
   const leave = () => {
     if (leaving) return
+    gone.current = true
     setLeaving(true)
+    sfx('page-out', 0.3) // лист трогается после печати «В архив» (g-card-out: задержка .32 с)
     window.setTimeout(onDone, 720)
   }
   return [leaving, leave]
@@ -596,7 +609,53 @@ function CountryChips({ s, req }: { s: GameState; req: Request }) {
 // ── Окна «что вышло» вне карт ────────────────────────────────────────────
 
 /** Окно: итог рынка (с иллюстрацией места), новый знакомый (его карта), уход с фронта. */
-export function NoticeSlip({ s, notice, onClose, hideFrom }: { s: GameState; notice: Notice; onClose: () => void; hideFrom?: number }) {
+type SlipProps = { s: GameState; notice: Notice; onClose: () => void; hideFrom?: number }
+/** Своя сцена у каждого института (первые из заглушек их колод — art.ts), чтобы карточки не путались. */
+const INST_STUB: Record<NonNullable<Notice['inst']>['place'], string> = { 'тюрьма': 'ZD3', 'психбольница': 'ZD2', 'кабала': 'ZD4' }
+
+/** Окно поверх стола: «что вышло», знакомство, конец войны — или карточка тюрьмы, психбольницы, кабалы. */
+export function NoticeSlip(props: SlipProps) {
+  return props.notice.inst ? <InstSlip {...props} /> : <PlainSlip {...props} />
+}
+
+/**
+ * Карточка института (Август, 17.12): попал в тюрьму, психбольницу, кабалу или вышел — простая карточка с сообщением,
+ * на картинку падает штамп (с ударом печати), убирается печатью «В архив».
+ */
+function InstSlip({ s, notice, onClose, hideFrom }: SlipProps) {
+  const [leaving, leave] = useLeave(onClose)
+  const inst = notice.inst!
+  const p = s.players[notice.who]
+  const name = splitName(p?.name ?? '')
+  const note = instNote(inst.place, inst.how, p?.sex === 'ж', inst.turns)
+  const stub = `stubs/${INST_STUB[inst.place]}`
+  useEffect(() => {
+    const t = window.setTimeout(() => sfx('stamp'), 770) // штамп касается карточки (g-inst-slam: .5 с + 60 % от .45 с)
+    return () => window.clearTimeout(t)
+  }, [])
+  const rest = notice.ids.slice(1).filter((i) => i < (hideFrom ?? Number.POSITIVE_INFINITY)).map((i) => s.log[i])
+  return (
+    <>
+    <div className={'g-shade' + (leaving ? ' out' : '')} />
+    <article className={'mk-card g-card g-notice g-inst' + (leaving ? ' out' : '')} style={{ ['--deck' as string]: DECK_COLORS[inst.place] }}>
+      {leaving && <span className="g-archived">В архив</span>}
+      <div className="mk-card-band"><span>{note.band}</span><span>{inst.how === 'вход' ? 'Отметка в деле' : 'Отметка снята'}</span></div>
+      <p className="g-card-cell">{name.no ? `№ ${name.no} · ` : ''}«{name.call}»</p>
+      <h2>{note.title}</h2>
+      {/* Штамп — рядом с картинкой, а не в ней: у .mk-art свои правила для надписей внутри. */}
+      <div className="g-inst-art">
+        <div className="mk-art g-art g-art-img">{stub && <img src={artUrl(stub)} alt="" />}</div>
+        <span className={'g-inst-stamp ' + (inst.how === 'вход' ? 'in' : 'out')}>{note.stamp.map((l, i) => <span key={i}>{l}</span>)}</span>
+      </div>
+      <p className="mk-card-text">{note.text}</p>
+      {rest.length > 0 && <ResultList s={s} events={rest} />}
+      {!leaving && hideFrom === undefined && <StampButton lines={['В архив']} tone="blue" archive onPress={leave} label="В архив: убрать карточку" />}
+    </article>
+    </>
+  )
+}
+
+function PlainSlip({ s, notice, onClose, hideFrom }: SlipProps) {
   const [leaving, leave] = useLeave(onClose)
   const action = notice.actionId ? actionById(notice.actionId) : undefined
   const art = notice.item ? (() => { const l = itemLook(content.items, notice.item!); return 'img' in l ? l.img : undefined })() : notice.actionId ? youthArt(notice.actionId) ?? placeArt(action?.place) : undefined

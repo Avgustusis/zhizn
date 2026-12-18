@@ -507,3 +507,42 @@
 .g-covering .mk-bottom .g-radio { flex: 1 1 auto; min-width: 0; margin: 0; }
 .g-covering .mk-actions { flex: none; margin: 0; }
 .g-menu-layer { z-index: 90; }
+
+/* Простой: лампа барахлит (idle.ts, Август 17.12). Шторка поверх всего стола, касания проходят насквозь; провалы света —
+   те же, что щелчки в lamp.mp3: 0,10–0,22 с, 0,75–0,85 с, 1,60–1,90 с. */
+.g-lamp-shade { position: fixed; inset: 0; background: #0a0806; opacity: 0; pointer-events: none; z-index: 200; }
+.g-lamp-shade.on { animation: g-lamp 2.2s linear 1; }
+@keyframes g-lamp {
+  0%, 4.5% { opacity: 0; }
+  4.6%, 10% { opacity: .22; }
+  10.1%, 34% { opacity: 0; }
+  34.1%, 38.6% { opacity: .15; }
+  38.7%, 72.7% { opacity: 0; }
+  72.8% { opacity: .3; }
+  79% { opacity: .2; }
+  86.3% { opacity: .26; }
+  86.4%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .g-lamp-shade.on { animation: none; } }
+
+/* Карточка тюрьмы, психбольницы, кабалы (Sheets.tsx, InstSlip; Август 17.12): штамп падает на картинку после того, как
+   карточка легла (.46 с), — со звуком удара печати. Вход — красная краска, выход — синяя. */
+.g-inst-art { position: relative; }
+.g-inst-stamp {
+  position: absolute; left: 50%; top: 50%; display: grid; justify-items: center; gap: 1px; padding: 6px 14px 7px;
+  border: 3px double currentColor; border-radius: 5px; color: #a3221b; background: rgba(251, 246, 236, .82);
+  font: 700 17px/1.12 var(--mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-9deg); animation: g-inst-slam .45s cubic-bezier(.2, .9, .3, 1.15) .5s both;
+}
+.g-inst-stamp.out { color: var(--blue); transform: translate(-50%, -50%) rotate(7deg); animation-name: g-inst-slam-out; }
+@keyframes g-inst-slam {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-18deg) scale(2.6); }
+  60% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(.94); }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotate(-9deg) scale(1); }
+}
+@keyframes g-inst-slam-out {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(16deg) scale(2.6); }
+  60% { opacity: 1; transform: translate(-50%, -50%) rotate(6deg) scale(.94); }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotate(7deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .g-inst-stamp, .g-inst-stamp.out { animation: none; } }

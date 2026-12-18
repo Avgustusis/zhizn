@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Air, audio, needle, VOLUME } from './air.ts'
 import { CIPHERS, type Slot } from './morse.ts'
 import type { Track } from './radio.ts'
+import { setMusic } from './sfx.ts'
 import { BUREAU_SLOTS, clock, hush, recordsWord, sleeves, type Paint, type Sleeve } from './vinyl.ts'
 
 const SLEEVES = sleeves()
@@ -76,6 +77,9 @@ export function Vinyl() {
     hush.set(true)
     return () => { halt(); hush.set(false) }
   }, [])
+
+  // Пластинка играет — звуки стола молчат, как при радио (Август, 17.12).
+  useEffect(() => { setMusic('vinyl', !!on); return () => setMusic('vinyl', false) }, [on])
 
   const lift = () => { halt(); setOn(undefined); setSlot(undefined) }
 

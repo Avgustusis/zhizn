@@ -8,6 +8,7 @@ import type { GameState, Player } from '../../engine/types.ts'
 import { Air, audio, staticBurst, VOLUME } from './air.ts'
 import { toMorse, type Slot } from './morse.ts'
 import { bulletin, bureauNews, dialAt, entryPoint, jammedNews, msToHour, nextTrack, notePlayed, specialMoments, tracksOf, tuned, tunedShared, tunerOf, type DialRow, type Station, type Track, type Tuner } from './radio.ts'
+import { setMusic } from './sfx.ts'
 import { hush } from './vinyl.ts'
 import { wires } from './world.ts'
 import './radio.css'
@@ -163,13 +164,16 @@ function useMusic(st: Station | undefined, hushed = false) {
   }, [])
   // Станция сменилась на ходу (другое место, переворот, переезд) или радио выключили — динамик следом. Открыли полку
   // пластинок — короткая помеха и тишина; закрыли — приёмник снова ловит станцию, как при настройке (Август, 09.12).
+  const sounding = on && !!st && !hushed && (list.length > 0 || live)
   useEffect(() => {
-    if (on && st && !hushed && (list.length || live)) speaker.tune(st, list)
+    if (sounding && st) speaker.tune(st, list)
     else {
       if (hushed && speaker.st) staticBurst(0.35)
       speaker.stop()
     }
-  }, [on, st, list, live, hushed])
+  }, [sounding, st, list, hushed])
+  // Звуки стола молчат, пока играет радио (Август, 17.12: чтобы не было какофонии).
+  useEffect(() => { setMusic('radio', sounding); return () => setMusic('radio', false) }, [sounding])
   const toggle = () => {
     if (on) { setOn(false); speaker.stop(); return }
     if (!st || hushed) return

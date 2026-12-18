@@ -22,6 +22,7 @@ import { Paper } from './Paper.tsx'
 import { Passport } from './Passport.tsx'
 import { DieChip } from './Sheets.tsx'
 import { FrontSheet } from './Front.tsx'
+import { sfx } from './sfx.ts'
 import { frontCell } from './tray.ts'
 import './tabs.css'
 
@@ -140,7 +141,7 @@ export function Dossier({ e, p, own }: { e: Engine; p: Player; own: boolean }) {
   const paper = OWN_PAPER[shown]
   return (
     <section className="mk-folder">
-      <div className="mk-tabs g-tabs" ref={strip} role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={shown === id} className={shown === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
+      <div className="mk-tabs g-tabs" ref={strip} role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={shown === id} className={shown === id ? 'on' : ''} onClick={() => { if (id !== shown) sfx('tab'); setTab(id) }}>{label}</button>)}</div>
       <div className={'mk-sheet' + (paper ? ` ${paper}` : '')} ref={sheet}>
         {!paper && (
           <>

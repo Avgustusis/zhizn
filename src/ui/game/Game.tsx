@@ -4,7 +4,7 @@
  * бросок с разбором, бланки вопросов, окна «что вышло». Места ИИ ходят сами; их карты — только в журнале.
  * Пробная партия (Trial.tsx) остаётся отладочным экраном.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import '@fontsource/pt-serif/400.css'
 import '@fontsource/pt-serif/700.css'
 import '@fontsource/pt-serif/400-italic.css'
@@ -19,7 +19,7 @@ import { aiAnswer } from '../../engine/ai/index.ts'
 import { Engine, modeName } from '../../engine/engine.ts'
 import type { GameConfig, GameState, Request, SaveFile } from '../../engine/types.ts'
 import { capital, glyphText } from '../text.ts'
-import { askNow, deckOfId, firstBeat, onTable, view, type Act, type CardEv } from './beats.ts'
+import { askNow, closeAt, deckOfId, firstBeat, onTable, view, type Act, type CardEv } from './beats.ts'
 import { cardById, content, yearOf } from './content.ts'
 import { moveDieOf, totalRounds } from '../../engine/pace.ts'
 import { Clock, Dossier, Metrika, MoveStrip } from './Desk.tsx'
@@ -32,6 +32,8 @@ import { isMarket, isMeetPick } from './city.ts'
 import { Setup, type SavedInfo } from './Setup.tsx'
 import { FrontOrders, WarResult } from './Front.tsx'
 import { isFrontOrder, TrayContext, trayOf } from './tray.ts'
+import { sfxSetting } from './sfx.ts'
+import { lampSetting, startIdle } from './idle.ts'
 import { cardTrumps } from '../../engine/tricks.ts'
 
 const KEY = 'zhizn.game.v1'
@@ -109,6 +111,11 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   const [openSeat, setOpenSeat] = useState<number | undefined>()
   const [error, setError] = useState('')
   const e = box.e
+  // Простой: стол живёт сам, пока идёт партия (лампа, затяжка, глоток — idle.ts).
+  const playing = !!e
+  useEffect(() => (playing ? startIdle() : undefined), [playing])
+  const sounds = useSyncExternalStore(sfxSetting.subscribe, sfxSetting.get, sfxSetting.get)
+  const lamp = useSyncExternalStore(lampSetting.subscribe, lampSetting.get, lampSetting.get)
 
   /** Любое действие с движком: ошибка не роняет экран, а показывается вместе с зерном. */
   const act = (fn: (x: Engine | null) => Engine | null) => {
@@ -203,6 +210,9 @@ export default function Game({ onExit }: { onExit?: () => void }) {
   const lastIsRoll = (x: Engine | null) => { try { return !!x && /^\d+(,\d+)*$/.test(x.save().answers.at(-1) ?? '') } catch { return false } }
   const menuItems = (req: Request | null): [string, () => void, boolean?][] => [
     ['Ход за ИИ', skipTurn, !req], ['До конца за ИИ', skipAll, !req], ['Отменить ответ', undo, !req || lastIsRoll(e)], ['Новая партия', quit],
+    // Звуки стола и лампа (Август, 17.12): звуки и так молчат, пока играет радио или пластинка.
+    [sounds ? 'Звуки стола: выключить' : 'Звуки стола: включить', () => sfxSetting.set(!sounds)],
+    [lamp ? 'Мигание лампы: выключить' : 'Мигание лампы: включить', () => lampSetting.set(!lamp)],
     ...(onExit ? [['Выйти к колодам', onExit] as [string, () => void]] : []),
   ]
 
@@ -304,8 +314,8 @@ export default function Game({ onExit }: { onExit?: () => void }) {
             </div>
           </footer>
           {/* Пока кости не брошены, лист под полем броска не уходит в архив: «что вышло» ещё впереди. */}
-          {showNotice && v.notice && <NoticeSlip s={s} notice={v.notice} onClose={() => setSeen(v.notice!.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at < v.notice.end ? v.roll.at : undefined} />}
-          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(cardView.end)} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} trumps={trumpsFor(cardView)} />}
+          {showNotice && v.notice && <NoticeSlip key={v.notice.kind + v.notice.at} s={s} notice={v.notice} onClose={() => setSeen(closeAt(s.log, v.notice!.at, v.notice!.end, (seat) => human(e, seat)))} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at < v.notice.end ? v.roll.at : undefined} />}
+          {cardView && <CardSheet key={cardView.ev.id + cardView.at} s={s} card={cardView} req={mode === 'card' ? req : null} onAnswer={answer} onClose={() => setSeen(closeAt(s.log, cardView.at, cardView.end, (seat) => human(e, seat)))} hideFrom={mode === 'roll' ? s.log.length : v.roll && v.roll.at > cardView.at && v.roll.at < cardView.end ? v.roll.at : undefined} trumps={trumpsFor(cardView)} />}
           {/* На фронте кости лежат в портсигаре, банке или тарелке из гильзы, лист броска — полевой планшет (tray.ts). */}
           <TrayContext.Provider value={trayOf(s, me)}>
             {moveFirst && v.move && <MovePanel key={v.move.at} ev={v.move.ev} cell={v.move.cell} onNext={() => ack(v.move!.at)} />}

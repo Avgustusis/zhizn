@@ -18,7 +18,12 @@ export type CellEv = Extract<LogEvent, { t: 'клетка' }>
 
 /** Ответ человека на рынке: место в журнале и что выбрал. */
 export interface Act { at: number; label: string; p: number; id: string }
-export interface Notice { at: number; end: number; who: number; kind: 'рынок' | 'знакомый' | 'фронт'; title: string; ids: number[]; item?: string; actionId?: string }
+export type InstPlace = 'тюрьма' | 'психбольница' | 'кабала'
+export interface Notice {
+  at: number; end: number; who: number; kind: 'рынок' | 'знакомый' | 'фронт' | 'институт'; title: string; ids: number[]; item?: string; actionId?: string
+  /** Тюрьма, психбольница, кабала: попал или вышел (Август, 17.12 — карточка с печатью). */
+  inst?: { place: InstPlace; how: 'вход' | 'выход'; turns?: number }
+}
 
 export interface View {
   card?: { at: number; end: number; ev: CardEv }
@@ -71,8 +76,30 @@ export function notices({ log, seen, human, acts, items }: BeatInput): Notice[] 
       for (let k = i + 1; k < Math.min(log.length, i + 3); k++) { const x = log[k]; if (hasP(x) && x.p === ev.p) next.push(k) }
       out.push({ at: i, end: i + 1 + next.length, who: ev.p, kind: 'фронт', title: 'Война для тебя кончилась', ids: [i, ...next] })
     }
+    // Тюрьма, психбольница, кабала: карточка при входе и выходе; на ней — что было сразу следом (обыск, стигма).
+    if (ev.t === 'институт' && ev.kind !== 'фронт' && human(ev.p)) {
+      const stop = blockEnd(log, i)
+      const next: number[] = []
+      for (let k = i + 1; k < stop && next.length < 3; k++) {
+        const x = log[k]
+        if (x.t === 'институт') break
+        if (hasP(x) && x.p === ev.p && (x.t === 'предмет' || x.t === 'текст' || x.t === 'число')) next.push(k)
+      }
+      const end = next.length ? next[next.length - 1] + 1 : i + 1
+      out.push({ at: i, end, who: ev.p, kind: 'институт', title: ev.kind, ids: [i, ...next], inst: { place: ev.kind, how: ev.how, ...(ev.turns !== undefined ? { turns: ev.turns } : {}) } })
+    }
   })
   return out.sort((a, b) => a.at - b.at)
+}
+
+/**
+ * Докуда журнал прочитан, когда лист убран в архив: обычно — до конца его такта; но если внутри такта человек попал в
+ * тюрьму, психбольницу или кабалу (или вышел оттуда) — до этого события: следом ляжет карточка института (Август, 17.12).
+ * from — сам лист (его событие в журнале), end — конец такта.
+ */
+export function closeAt(log: LogEvent[], from: number, end: number, human: (seat: number | undefined) => boolean): number {
+  const i = log.findIndex((ev, k) => k > from && k < end && ev.t === 'институт' && ev.kind !== 'фронт' && human(ev.p))
+  return i < 0 ? end : i
 }
 
 /** Что на экране сейчас: окно, карта, бросок — по порядку журнала. */
